@@ -3,7 +3,7 @@
 // A snap: pick a play in the huddle (lineUp commits you), the other side lines up once, then snapBall.
 // At the line you may audible once, to another play your players on the field can run.
 import {FORMS,rnd,snap,winProb,PLAY_CLOCK,worth,adjust,foeOf,kindOf,frontOf,kickOdds,coachOdds,pickWeighted,effective,drain,rest,trick,COST,HIT,REST,BREATHER,flagRisk,SHIFT,THEIR_AUDIBLE,HALFTIME} from './rules.js';
-import {createTeams,PLAYS,playById,defaultBook} from './teams.js';
+import {createTeams,PLAYS,playById,defaultBook,target} from './teams.js';
 
 export const QUARTERS=4,PER_QUARTER=2;           // possessions per quarter: one each
 export const REGULATION=QUARTERS*PER_QUARTER;
@@ -38,8 +38,7 @@ const OPTIONS={};
 export const options=(sd,f)=>OPTIONS[sd+f]??=PLAYS.filter(p=>p.side===sd&&p.formation===f);
 export const rating=(u,play)=>Math.round(play.key.reduce((a,k)=>a+player(u,k).ovr,0)/3);
 const leader=(u,play)=>play.key.map(k=>player(u,k)).sort((a,b)=>effective(b)-effective(a))[0];
-// who has the ball: the back on a run, otherwise the freshest receiver in the play. Never a lineman.
-const carrier=(u,play)=>play.type==='RUN'?player(u,'RB'):leader(u,{key:play.key.filter(k=>/^(WR|TE|RB)/.test(k))});
+const carrier=(u,play)=>player(u,target(play));
 export const canKick=M=>!M.over&&M.yourBall&&M.down===4&&M.step==='call';
 export const kickType=M=>117-M.yard<=60?'FIELD_GOAL':'PUNT';
 export const canAudible=M=>!M.over&&M.step==='set'&&!M.audibled;
@@ -57,7 +56,7 @@ export function battles(M,play=currentPlay(M),look=lookOf(M)){
   const mine=M.yourBall,o=mine?unit(M):rivalUnit(M),d=mine?rivalUnit(M):unit(M),form=mine?play.formation:M.rivalFormation;
   return play.key.map(k=>{
     const f=foeOf(k,play.type,look.formation),why=[],add=adjust(k,f,play.type,form,look,why),a=bySlot(o,k),b=bySlot(d,f);
-    const A={slot:k,name:a.name,pos:a.pos,n:Math.round(effective(a))},B={slot:f,name:b.name,pos:b.pos,n:Math.round(effective(b)+add)};
+    const A={slot:k,name:a.name,pos:a.pos,n:Math.round(effective(a))},B={slot:f,name:b.name,pos:b.pos,n:Math.min(99,Math.round(effective(b)+add))};
     const edge=mine?A.n-B.n:B.n-A.n,
       // the biggest reason that points the way the battle leans
       top=why.filter(w=>Math.abs(w[0])>=3&&(Math.abs(edge)<3||(w[0]<0)===mine===(edge>0))).sort((x,y)=>Math.abs(y[0])-Math.abs(x[0]))[0];

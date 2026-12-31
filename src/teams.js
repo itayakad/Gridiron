@@ -24,20 +24,20 @@ export const createTeams=()=>({
 export const COACH={off:'Ray Dunn',def:'Marge Okafor'};
 
 // The full playbook: 24 plays a side, six of each type. A play brings its own formation.
-// key: the three players who power it. On defense, help is where the free safety goes.
+// key: the three players who power it. A run is the back and two blockers; a pass is the passer, the one receiver it's designed for, and a blocker. On defense, help is where the free safety goes.
 const book=(side,rows)=>rows.map(([name,type,formation,...key])=>({id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),side,name,type,formation,key:key.slice(0,3),...(key[3]&&{help:key[3]})}));
 export const PLAYS=[...book('off',[
   ['Power','RUN','Heavy','RB','RG','RT'],['Lead Iso','RUN','Heavy','RB','C','TE2'],
   ['Counter','RUN','Heavy','RB','LG','TE1'],['Inside Zone','RUN','Base','RB','C','LG'],
   ['Toss Sweep','RUN','Base','RB','LT','WR1'],['Outside Zone','RUN','Spread','RB','RT','RG'],
-  ['Stick','SHORT','Heavy','QB','TE1','TE2'],['Hitch','SHORT','Base','QB','WR1','WR3'],
-  ['Quick Out','SHORT','Base','QB','WR2','RT'],['Slants','SHORT','Spread','QB','WR1','WR4'],
-  ['Mesh','SHORT','Spread','QB','WR3','WR2'],['Bubble Screen','SHORT','Spread','WR4','WR3','LT'],
-  ['PA Boot','MIDDLE','Heavy','QB','TE1','RB'],['Levels','MIDDLE','Heavy','QB','TE2','C'],
-  ['Y-Cross','MIDDLE','Base','QB','TE1','WR3'],['Curl Flat','MIDDLE','Base','QB','WR2','RB'],
+  ['Stick','SHORT','Heavy','QB','TE2','RG'],['Hitch','SHORT','Base','QB','WR1','LG'],
+  ['Quick Out','SHORT','Base','QB','WR2','RT'],['Slants','SHORT','Spread','QB','WR1','LT'],
+  ['Mesh','SHORT','Spread','QB','WR3','RG'],['Bubble Screen','SHORT','Spread','QB','WR4','LT'],
+  ['PA Boot','MIDDLE','Heavy','QB','TE1','RT'],['Levels','MIDDLE','Heavy','QB','TE2','C'],
+  ['Y-Cross','MIDDLE','Base','QB','TE1','LG'],['Curl Flat','MIDDLE','Base','QB','RB','RG'],
   ['Drive','MIDDLE','Spread','QB','WR3','C'],['Snag','MIDDLE','Spread','QB','WR4','LG'],
-  ['Take Shot','LONG','Heavy','QB','WR1','LT'],['Four Verts','LONG','Base','QB','WR1','WR2'],
-  ['Sail','LONG','Base','QB','WR2','TE1'],['Post-Wheel','LONG','Spread','QB','WR1','RB'],
+  ['Take Shot','LONG','Heavy','QB','WR1','LT'],['Four Verts','LONG','Base','QB','WR1','LT'],
+  ['Sail','LONG','Base','QB','WR2','RT'],['Post-Wheel','LONG','Spread','QB','RB','C'],
   ['PA Crossers','LONG','Spread','QB','WR4','LT'],['Air Six','LONG','Spread','QB','WR2','RG']]),
 ...book('def',[
   ['Tampa 2','ZONE','Stacked','LB2','CB1','S1','deep'],['Cover 2','ZONE','Base','S1','S2','LB3','deep'],
@@ -52,6 +52,8 @@ export const PLAYS=[...book('off',[
   ['Press Man','MAN','Stacked','CB1','CB2','EDGE1','right'],['Cover 1','MAN','Base','CB1','CB2','S1','deep'],
   ['Cover 0 Man','MAN','Base','CB2','LB1','LB2','box'],['Match Man','MAN','Nickel','CB3','CB1','S2','left'],
   ['Cover 2 Man','MAN','Nickel','CB3','S1','CB2','deep'],['Robber','MAN','Nickel','LB1','S2','CB1','box']])];
+// the one player an offensive play is designed for
+export const target=p=>p.key.find(k=>/^(RB|WR|TE)/.test(k));
 const INDEX=new Map(PLAYS.map(p=>[p.id,p]));
 export const playById=id=>INDEX.get(id);
 export const FAVORITES=9;

@@ -1,7 +1,7 @@
 // Pure rules: one-on-one battles, win odds, yardage, formations. No state, no drawing.
 export const OFF=['RUN','SHORT','MIDDLE','LONG'],DEF=['ZONE','BLITZ','ZBLITZ','MAN'];
 // How easy each type is with even battles (log odds). Deep balls are long shots that pay off big.
-export const EASE={RUN:-.1,SHORT:-.05,MIDDLE:-.5,LONG:-1};
+export const EASE={RUN:-.1,SHORT:-.05,MIDDLE:-.5,LONG:-.8};
 export const EDGE=.115; // what one rating point of average advantage is worth
 export const winProb=(margin,type)=>1/(1+Math.exp(-(margin*EDGE+EASE[type])));
 // One roll decides the snap. Win it and you always gain; lose it and you never gain much. That is what the odds on screen mean.
@@ -68,15 +68,16 @@ export function adjust(slot,foe,type,offForm,d,why){
   if(kind==='carry'&&d.help==='deep')add(-4,'help');
   if(kind==='catch'||kind==='read'){
     const long=type==='LONG',mid=type==='MIDDLE';
+    add(d.formation==='Stacked'?-3:d.formation==='Nickel'?1:0,'cover'); // one safety fewer, or one corner more
     if(d.help==='deep')add(long?5:mid?1:-1,'help');
     if(d.help==='box')add(long?-7:mid?-4:-1,'help');
     if(kind==='catch'&&DOUBLED[d.help])add(slot===DOUBLED[d.help]?7:(d.help==='left'?RIGHT:LEFT).includes(slot)?-4:0,'help')
   }
   if(d.type){
-    const c={ZONE:{carry:-1,block:-2,protect:-5,catch:type==='SHORT'?1:3,read:2},
-      BLITZ:{carry:-3,block:3,protect:8,catch:-5,read:type==='SHORT'?-1:3},
+    const c={ZONE:{carry:-1,block:-2,protect:-4,catch:type==='SHORT'?1:3,read:2},
+      BLITZ:{carry:-3,block:3,protect:8,catch:-6,read:type==='SHORT'?-2:2},
       ZBLITZ:{carry:4,block:4,protect:5,catch:type==='SHORT'?-6:-1,read:0},
-      MAN:{carry:-3,block:0,protect:0,catch:4,read:-4}}[d.type][kind];
+      MAN:{carry:-2,block:0,protect:1,catch:4,read:-2}}[d.type][kind];
     add(c,'call');if(d.key.includes(foe))add(3,'key');
   }
   return v;

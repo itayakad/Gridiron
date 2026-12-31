@@ -1,7 +1,7 @@
 // Draws the match and plays back its events. All rules live in src/.
 import * as Art from './art.js';
 import {OFF,DEF,FORMS,effective,coachOdds,PLAY_CLOCK,AUDIBLE_COST,flagRisk,LEFT,RIGHT,DOUBLED} from '../src/rules.js';
-import {NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
+import {target,NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
 import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,rating,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,battles,coverage,numbers,lookOf,audible,canAudible,currentPlay,audibles,clockExpired,quarter,isOvertime,ASKS} from '../src/match.js';
 
 import {tutorialMatch,stage} from '../src/tutorial.js';
@@ -78,17 +78,14 @@ function moveTo(to,l,f){
 }
 const PLAIN={Stacked:'Tough to run on',Base:'Balanced defense',Nickel:'Tough to pass on'};
 const where=h=>({deep:'safety deep',box:'safety up front'})[h]??`doubling ${last(player(M.teams.u.off,h==='left'?'WR1':'WR2').name)}`;
-// who a play leans on: the receivers it goes to, with the side they line up on, or the blockers it runs behind
+// who a play is designed for, with an arrow for the side he lines up on
 const doubledSlot=()=>V.step==='set'?DOUBLED[lookOf(V).help]:null; // on the offense, whoever has it
 const DBL='<i class="dbl">D</i>';
 function goes(p,plain=false){
   if(p.side==='def'){const w=p.help==='deep'?'Safety deep':p.help==='box'?'Safety front':`Doubles ${last(player(M.teams.r.off,DOUBLED[p.help]).name)}`;return w}
-  const o=M.teams.u.off,keys=p.key.filter(k=>p.type==='RUN'?k!=='RB':/^(WR|TE|RB)/.test(k)),name=k=>last(player(o,k).name),at=k=>LEFT.includes(k)?0:RIGHT.includes(k)?2:1;
-  keys.sort((a,b)=>at(a)-at(b));
-  if(plain)return(p.type==='RUN'?'behind ':'to ')+keys.map(name).join(' and ');
-  if(p.type==='RUN')return keys.map(name).join(', ');
-  const d=V.yourBall&&doubledSlot();
-  return keys.map(k=>`<span class="to">${k===d?DBL:at(k)===0?'<i class="lt"></i>':''}${name(k)}${k!==d&&at(k)===2?'<i class="rt"></i>':''}</span>`).join(' ');
+  const k=target(p),name=last(player(M.teams.u.off,k).name);if(plain)return'to '+name;
+  const d=V.yourBall&&k===doubledSlot(),run=p.type==='RUN';
+  return`<span class="to">${!run&&LEFT.includes(k)&&!d?'<i class="lt"></i>':''}${name}${d?DBL:!run&&RIGHT.includes(k)?'<i class="rt"></i>':''}</span>`;
 }
 function draw(){
   $('you').textContent=V.you;$('rival').textContent=V.rival;
@@ -131,7 +128,7 @@ function drawMain(){
    +Array.from({length:FAVORITES-V.book[side(V)].length},()=>`<button class="play empty" data-all ${off?'disabled':''} aria-label="Add a favorite">+</button>`).join('');
 }
 // Your call against theirs, the three battles that decided it, and where the snap landed.
-const reason=(l,type)=>{if(!l.why)return'';const g=l.why.good;return{job:'Mismatch',front:g?'Extra man up front':'Outnumbered',help:g===V.yourBall?'No safety help':'Safety helps',call:`${BAR[type]} ${g===V.yourBall?'backfires':'works'}`,key:g?'Ready for it':'Waiting for it'}[l.why.reason]};
+const reason=(l,type)=>{if(!l.why)return'';const g=l.why.good;return{job:'Mismatch',cover:g===V.yourBall?'Light coverage':'Extra coverage',front:g?'Extra man up front':'Outnumbered',help:g===V.yourBall?'No safety help':'Safety helps',call:`${BAR[type]} ${g===V.yourBall?'backfires':'works'}`,key:g?'Ready for it':'Waiting for it'}[l.why.reason]};
 function clashPanel(e){
   const card=(who,name,type,form)=>`<div class="call ${who}"><small>${who==='mine'?'You':'Rivals'}</small><b class="d">${name}</b><span>${NAME[type]}, ${form}</span></div>`,d=V.yourBall?e.rivalType:e.playType;
   return`<div class="clash"><div class="vs">${card('mine',e.play,e.playType,e.formations[0])}${card('yours late',e.rivalPlay,e.rivalType,e.formations[1])}</div>
@@ -310,7 +307,7 @@ function guide(){
   <p><b>3. Snap or audible.</b> Like the matchups? Snap it. If not, audible once to another favorite the same players can run.</p>
   <p><b>Formations:</b> a linebacker can't keep up with a receiver. A cornerback can't stop a big tight end's block. More blockers than defenders up front helps a run.</p>
   <p><b>Their safety</b> is the tell. Up front, he stops the run but leaves deep passes open. A <b>red D</b> marks a receiver he's doubling. Leave him alone and throw to the other side.</p>
-  <p><b>Play cards</b> show who a play goes to, with an arrow for his side of the field. On a run, they show who you're running behind.</p>
+  <p><b>Play cards</b> show in gold who the play is designed for, with an arrow for his side of the field.</p>
   <p><b>The surprise:</b> you never see their actual call. A blitz overwhelms your line but leaves receivers alone. Zone covers receivers but gives your passer time. Man follows everyone. A zone blitz stuffs runs but gives up short passes.</p>
   <p><b>They study you.</b> Lean on one play or one player and they prepare for it.</p>
   <p><b>Defense:</b> they line up first, then you make your call. Their quarterback may audible when he sees it. You can answer with an audible of your own.</p>
