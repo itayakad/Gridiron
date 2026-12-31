@@ -1,0 +1,68 @@
+// Toy league artwork. Every function returns SVG markup; nothing here knows the rules.
+const NUM={T:72,G:65,C:54,TE:87,TE2:89,WR:81,WR2:11,QB:12,RB:28,EDGE:91,DT:97,DT2:95,MLB:50,WLB:55,NCB:25,CB1:21,CB2:33,FS:44};
+const SKIN=['#8a5533','#f0bd93','#5f3a25','#c98a5e'];
+const KIT={you:['#2458e6','#173a9e','#5b88ff'],rival:['#f0522b','#b03213','#ff8a63']};
+const INK='#1b1f30';
+
+const el=(x,y,rx,ry,f,o='')=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${o}/>`;
+const rc=(x,y,w,h,r,f,o='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${o}/>`;
+const pa=(d,f,o='')=>`<path d="${d}" fill="${f}" ${o}/>`;
+
+// Feet at 0,0, about 82 tall. back: seen from behind.
+export function figure(slot,team,back){
+  const n=NUM[slot]+(team==='rival'?1:0),[m,d,l]=KIT[team],s=SKIN[n%4];let o='';
+  for(const x of[-11,1])o+=rc(x,-22,10,18,4,'#fff')+rc(x,-9,10,5,2,m)+rc(x-1,-5,12,6,3,INK);
+  o+=rc(-26,-45,12,22,6,m)+rc(14,-45,12,22,6,d)+rc(-25,-27,10,9,5,s)+rc(15,-27,10,9,5,s);
+  o+=pa('M-20-38Q-20-50-8-50H8Q20-50 20-38L16-18Q0-13-16-18Z',m)+pa('M7-50H8Q20-50 20-38L16-18Q11-16 6-15.6Z',d);
+  o+=`<text y="-24" font-size="17" fill="#fff" text-anchor="middle">${n}</text>`;
+  o+=el(0,-62,22,20,m)+pa('M8-80.5Q22-76 22-62Q22-47 9-43.5Q16-62 8-80.5Z',d);
+  if(back)return o+rc(-4,-82,8,38,4,'#fff')+el(-11,-71,5,7,l,'transform="rotate(28-11-71)"');
+  o+=rc(-3.5,-82,7,12,3,'#fff')+pa('M-15-66Q0-73 15-66V-54Q10-44 0-44Q-10-44-15-54Z',s);
+  o+=el(-6,-60,2.4,3,INK)+el(6,-60,2.4,3,INK)+pa('M-9-66L-3-64M9-66L3-64','none',`stroke="${INK}" stroke-width="2" stroke-linecap="round"`);
+  return o+pa('M-17-54Q0-48 17-54M-14-48Q0-42 14-48M0-51V-44','none','stroke="#eef1f7" stroke-width="2.6" stroke-linecap="round"')+el(-13,-74,4,3,l,'transform="rotate(-35-13-74)"');
+}
+export const portrait=(slot,team='you')=>`<svg viewBox="-28 -84 56 86" aria-hidden="true">${figure(slot,team,false)}</svg>`;
+
+export function coach(kind){
+  const s=kind==='off'?SKIN[1]:SKIN[0],cap=KIT.you[0],hair=kind==='off'?'#d9dce6':'#2a1a12';
+  return`<svg viewBox="0 0 60 60" aria-hidden="true">${el(30,30,30,30,'#ffd23c')}<g clip-path="url(#cc)">${pa('M8 62Q8 44 30 44T52 62Z',cap)+pa('M24 44L30 52L36 44Z','#fff')+(kind==='off'?'':el(30,32,18,20,hair))+el(30,31,14,15,s)+pa(kind==='off'?'M20 36Q30 30 40 36L38 41Q30 36 22 41Z':'',hair)}
+  ${el(25,29,1.8,2.3,INK)+el(35,29,1.8,2.3,INK)+pa('M25 40Q30 43 35 40','none',`stroke="${INK}" stroke-width="2" stroke-linecap="round"`)}${pa('M14 24Q14 9 30 9T46 24Z',cap)+pa('M12 22H48Q50 27 45 27H15Q10 27 12 22Z',KIT.you[1])}
+  ${pa('M45 30Q50 42 38 43','none',`stroke="${INK}" stroke-width="2.5" stroke-linecap="round"`)+el(46,29,4,6,INK)}</g><clipPath id="cc"><circle cx="30" cy="30" r="30"/></clipPath></svg>`;
+}
+
+// Positions in view units. Your team is near the camera, seen from behind; rivals face you.
+const SPOT={
+  off:{T:[92,0],G:[142,0],C:[192,0],TE:[242,0],WR:[346,4],TE2:[42,0],WR2:[42,6],QB:[170,74],RB:[236,80]},
+  def:{EDGE:[118,0],DT:[194,0],DT2:[268,0],WLB:[100,72],NCB:[84,62],MLB:[186,78],CB1:[36,8],CB2:[352,8],FS:[276,76]}};
+const FAR={EDGE:[110,0],DT:[188,0],DT2:[258,0],WLB:[104,-44],NCB:[298,-24],MLB:[160,-40],CB1:[38,-12],CB2:[350,-16],FS:[232,-62]};
+export const isBack=slot=>['QB','RB','WLB','NCB','MLB','FS'].includes(slot);
+export function place(team,sd,slot){
+  if(team==='you'){const[x,y]=SPOT[sd][slot];return{x,y:276+y,k:.86+y*.0016}}
+  const[x,y]=sd==='def'?FAR[slot]:[390-SPOT.off[slot][0],-SPOT.off[slot][1]*.56];
+  return{x,y:(sd==='def'?198:206)+y*.62,k:.74+y*.0016};
+}
+const player=(team,sd,slot)=>{const p=place(team,sd,slot);
+  return`<g class="p ${team}" data-s="${slot}" transform="translate(${p.x} ${p.y}) scale(${p.k.toFixed(3)})">${el(0,1,25,6,'#0b3b22','opacity=".45"')}<ellipse class="ring" cy="1" rx="31" ry="10" fill="none" stroke-width="5"/><g class="b">${figure(slot,team,team==='you')}</g></g>`};
+export const players=(team,sd,slots)=>slots.map(s=>[place(team,sd,s).y,player(team,sd,s)]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('');
+export function chip(team,sd,slot,value){
+  const p=place(team,sd,slot),back=isBack(slot);
+  const[x,y]=team==='rival'?[p.x,p.y-66]:back?[p.x+(p.x>300?-44:44),p.y-32]:[p.x,p.y+14];
+  return`<g class="chip ${team}" transform="translate(${x} ${y})"><rect x="-15" y="-12" width="30" height="20" rx="10"/><text y="4" font-size="15" text-anchor="middle">${value}</text></g>`;
+}
+
+export function stadium(){
+  let seed=4;const rand=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  let o=rc(-300,-300,990,420,0,'#0f2a4a')+pa('M-300 60Q195-28 690 60V96H-300Z','#1d4470'),fans=['','',''];
+  const c=['#2458e6','#f0522b','#ffd23c','#e8eefc','#7fa6d8','#365f92','#365f92'];
+  for(let r=0;r<5;r++)for(let i=-34;i<78;i++)fans[(i+99)%3]+=el(i*9+(r%2)*4.5,+(34+r*12+Math.max(0,Math.abs(i-22)-24)*.3+rand()*2).toFixed(1),3.7,4.2,c[Math.floor(rand()*7)]);
+  o+=fans.map((f,i)=>`<g class="fans f${i}">${f}</g>`).join('');
+  for(const x of[46,344])o+=pa(`M${x-22} 22H${x+22}L${x+90} 372H${x-90}Z`,'#fff','opacity=".07"');
+  o+=rc(-300,92,990,12,0,'#f7f9ff');
+  for(let x=-300;x<690;x+=62)o+=rc(x,96,x%4?34:46,4,2,x%3?'#2458e6':'#f0522b');
+  o+=rc(-300,370,990,40,0,'#37bd66');
+  const Y=t=>+(104+268*t**1.7).toFixed(1);
+  for(let i=0;i<8;i++)o+=rc(-300,Y(i/8),990,+(Y((i+1)/8)-Y(i/8)+1).toFixed(1),0,i%2?'#2fae5c':'#37bd66');
+  for(let i=1;i<8;i++)o+=rc(-300,Y(i/8),990,+(1+Y(i/8)/200).toFixed(1),0,'#fff','opacity=".7"');
+  for(const s of[-1,1])for(let i=1;i<24;i++){const t=(i/24)**1.7;o+=rc(+(191+s*(34+70*t)).toFixed(1),Y(i/24),+(4+6*t).toFixed(1),+(1+1.6*t).toFixed(1),0,'#fff','opacity=".7"')}
+  return o;
+}
