@@ -41,6 +41,8 @@ export function place(team,sd,slot){
   const[x,y]=sd==='def'?FAR[slot]:[390-SPOT.off[slot][0],-SPOT.off[slot][1]*.55];
   return{x:195+(x-195)*.94,y:204+y,k:.6+y*.0022};
 }
+// overhead picture of a formation, for the audible picker
+export const diagram=(sd,slots)=>`<svg viewBox="0 0 390 128" aria-hidden="true">${slots.map(s=>{const[x,y]=SPOT[sd][s];return`<circle cx="${x}" cy="${sd==='off'?30+y:98-y*.8}" r="14" fill="currentColor"/>`}).join('')}<rect y="${sd==='off'?0:122}" width="390" height="6" rx="3" fill="currentColor" opacity=".45"/></svg>`;
 const player=(team,sd,slot)=>{const p=place(team,sd,slot);
   return`<g class="p ${team}" data-s="${slot}" transform="translate(${p.x} ${p.y}) scale(${p.k.toFixed(3)})">${el(0,1,25,6,'#0b3b22','opacity=".45"')}<ellipse class="ring" cy="1" rx="31" ry="10" fill="none" stroke-width="5"/><g class="b">${figure(slot,team,team==='you')}</g></g>`};
 export const players=(team,sd,slots)=>slots.map(s=>[place(team,sd,s).y,player(team,sd,s)]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('');

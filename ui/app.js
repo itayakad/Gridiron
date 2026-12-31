@@ -2,7 +2,7 @@
 import * as Art from './art.js';
 import {OFF,DEF,CHART,FORMS,coachOdds,PLAY_CLOCK,AUDIBLE_COST} from '../src/rules.js';
 import {NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
-import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,rating,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,audible,canAudible,clockExpired,quarter,gameClock,isOvertime,ASKS} from '../src/match.js';
+import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,rating,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,audible,canAudible,currentPlay,asCalled,clockExpired,quarter,gameClock,isOvertime,ASKS} from '../src/match.js';
 
 const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const low=t=>NAME[t].toLowerCase(),last=n=>n.split(' ').pop();
@@ -13,7 +13,7 @@ const ord=n=>['','1st','2nd','3rd','4th'][n],spot=y=>y===50?'midfield':y<50?`own
 // M is the live match. V is what the screen shows: during playback it stays at the moment before the snap.
 const saved=()=>{try{const b=JSON.parse(localStorage.getItem('gridiron-playbook'));if(['off','def'].every(k=>Array.isArray(b[k])&&b[k].every(id=>playById(id)?.side===k)))return b}catch{}return defaultBook()};
 const saveBook=()=>{try{localStorage.setItem('gridiron-playbook',JSON.stringify(M.book))}catch{}};
-let M=createMatch({book:saved()}),V=M,started=false,busy=false,run=0,hurry=null,autoTimer=0,hike=0,hikeAt=1,clock=PLAY_CLOCK,held=false,tossing=false;
+let M=createMatch({book:saved()}),V=M,started=false,busy=false,run=0,hurry=null,autoTimer=0,hike=0,hikeAt=1,clock=PLAY_CLOCK,held=false,tossing=false,picking=false;
 
 $('svg').innerHTML='<rect x="-400" y="-400" width="1190" height="800" fill="#0f2a4a"/><g id="stands">'+Art.stands()+'</g><g id="turf"></g><g id="far"></g><g id="farbars"></g><g id="near"></g><g id="bars"></g>';
 const onField=(sd,name)=>{const f=FORMS[sd][name];return SLOTS[sd].filter(s=>SUBS.includes(s)?s===f.in:s!==f.out)};
@@ -63,14 +63,17 @@ function drawMain(){
   const el=$('main');el.className='';
   if(tossing){el.innerHTML=['Heads','Tails'].map(c=>`<button class="big call d" data-call="${c}" ${tossing==='ask'?'':'disabled'}>${c}</button>`).join('');return}
   if(!started||V.over){
-    const rows=V.over?[[V.stats.yards,'yards gained'],[V.stats.superEffective,'super effective calls']]:[['Call','Beat their type to win the snap'],['Audible','Change your mind before the snap'],['Rotate','Players tire, so spread the work']];
+    const rows=V.over?[[V.stats.yards,'yards gained'],[V.stats.superEffective,'super effective calls']]:[['Call','Beat their type to win the snap'],['Audible','Switch formation before the snap'],['Rotate','Players tire, so spread the work']];
     el.innerHTML=`<button class="big d" id="go">${V.over?'Play again':'Kick off'}</button>${V.over?boxScore():''}<ul class="facts">${rows.map(([a,b])=>`<li><span class="d">${a}</span>${b}</li>`).join('')}<li><button class="edit d" data-all>Edit your playbook</button></li></ul>`;return;
+  }
+  if(picking){
+    el.innerHTML=Object.entries(FORMS[side(V)]).map(([n,f])=>`<button class="form" data-form="${n}" ${V.step==='set'&&n===V.formation?'disabled':''}>${Art.diagram(side(V),onField(side(V),n))}<span class="d">${n}</span>${f.tip}</button>`).join('')+'<button class="keep" data-keep>Never mind</button>';return;
   }
   const off=busy||V.step==='set'||V.auto[side(V)],u=unit(V);
   if(off)el.className='wait';
   el.innerHTML=plays(V).map(p=>{
     const legs=p.key.map(k=>player(u,k));
-    return`<button class="play ${V.advice?.id===p.id?'tip':''} ${V.play===p.id&&(busy||V.step==='set')?'called':''}" data-play="${p.id}" style="--t:var(--${p.type})" ${off||p.id===V.previous?'disabled':''} aria-label="${p.name}, ${low(p.type)} from ${p.formation}. ${legs.map(x=>`${POSITION[x.pos]} ${Math.round(x.energy)} percent energy`).join(', ')}"><b class="d">${p.name}</b><span>${p.formation} ${SHORT[p.type]}</span>${energyLegs(legs)}</button>`}).join('')
+    return`<button class="play ${V.advice?.id===p.id?'tip':''} ${V.play===p.id&&(busy||V.step==='set')?'called':''}" data-play="${p.id}" style="--t:var(--${p.type})" ${off?'disabled':''} aria-label="${p.name}, ${low(p.type)} from ${p.formation}. ${legs.map(x=>`${POSITION[x.pos]} ${Math.round(x.energy)} percent energy`).join(', ')}"><b class="d">${p.name}</b><span>${p.formation} ${SHORT[p.type]}</span>${energyLegs(legs)}</button>`}).join('')
    +Array.from({length:FAVORITES-V.book[side(V)].length},()=>`<button class="play empty" data-all ${off?'disabled':''} aria-label="Add a favorite">+</button>`).join('');
 }
 function boxScore(){
@@ -84,9 +87,9 @@ function drawClock(){
   const live=started&&!tossing&&!V.over&&!V.auto[side(V)],el=$('clock'),low=clock<=5;
   el.hidden=!live;el.textContent=Math.ceil(clock);el.style.setProperty('--p',clock/PLAY_CLOCK*100+'%');el.classList.toggle('low',low&&ticking());
   const set=V.step==='set';
-  const a=$('audible');a.hidden=!live||busy||!canAudible(V);a.disabled=clock<=AUDIBLE_COST;a.style.setProperty('--h',hike/hikeAt*100+'%');
-  $('all').hidden=!live||busy||set;
-  const k=$('kick');k.hidden=!live||busy||!canKick(V);k.innerHTML=kickType(V)==='PUNT'?'<span class="d">Punt</span>':`<span class="d">Kick</span>${117-V.yard} yards`;
+  const a=$('audible');a.hidden=!live||busy||picking;a.disabled=clock<=AUDIBLE_COST||!canAudible(V);a.style.setProperty('--h',set?hike/hikeAt*100+'%':'0%');a.lastChild.textContent=V.audibled?'used':'5 seconds';
+  $('all').hidden=!live||busy||set||picking;
+  const k=$('kick');k.hidden=!live||busy||picking||!canKick(V);k.innerHTML=kickType(V)==='PUNT'?'<span class="d">Punt</span>':`<span class="d">Kick</span>${117-V.yard} yards`;
   const s=$('sheetclock');if(s)s.textContent=Math.ceil(clock);
 }
 let before=performance.now();
@@ -94,7 +97,8 @@ setInterval(()=>{
   const now=performance.now(),dt=Math.min(.25,(now-before)/1000);before=now;
   if(!ticking())return;
   clock=Math.max(0,clock-dt);
-  if(M.step==='set'){hike-=dt;if(hike<=0||clock<=0)return snapNow()}
+  if(clock<=0&&picking){picking=false;drawMain()}
+  if(M.step==='set'){if(!picking)hike-=dt;if(hike<=0||clock<=0)return snapNow()}
   else if(clock<=0){drawClock();held=true;closeSheet();return play(()=>clockExpired(M))}
   drawClock();
 },100);
@@ -103,7 +107,7 @@ function drawBar(){
   if(!started||V.over||tossing){$('bar').innerHTML='';return}
   const a=V.auto[side(V)],full=V.momentum>=100,asks=V.asks[side(V)],who=V.yourBall?'OC':'DC';
   $('bar').innerHTML=(full?`<button id="trick" class="d" ${busy||a||!canTrick(V)?'disabled':''}>${V.yourBall?'Trick play!':'All-out blitz!'}</button>`:`<div id="mo">Momentum<div><i style="width:${V.momentum}%"></i></div></div>`)+`
-  <button id="ask" ${busy||a||V.advice||!asks?'disabled':''} aria-label="Ask your ${who}, ${asks} left">Ask ${who}<span class="pips">${Array.from({length:ASKS},(_,i)=>`<i class="${i<asks?'on':''}"></i>`).join('')}</span></button>
+  <button id="ask" ${busy||a||picking||V.step==='set'||V.advice||!asks?'disabled':''} aria-label="Ask your ${who}, ${asks} left">Ask ${who}<span class="pips">${Array.from({length:ASKS},(_,i)=>`<i class="${i<asks?'on':''}"></i>`).join('')}</span></button>
   <button id="auto" class="${a?'on':''}" role="switch" aria-checked="${a}" aria-label="Auto ${V.yourBall?'offense':'defense'}">Auto<span class="sw"></span></button>`;
 }
 
@@ -150,7 +154,7 @@ const SHOW={
 async function play(act){
   clearTimeout(autoTimer);const id=++run;V=structuredClone(M);const events=act();
   if(events.some(e=>e.type==='RUSHED')){V.formation=M.formation;V.rivalFormation=M.rivalFormation;V.play=M.play}
-  busy=true;drawMain();drawBar();drawClock();
+  busy=true;picking=false;drawMain();drawBar();drawClock();
   for(const e of events){await SHOW[e.type](e);if(id!==run)return}
   V=M;busy=false;clock=PLAY_CLOCK;if(V.over){keep();drawMain();drawBar();drawClock();return}
   settle();draw();ready();
@@ -159,14 +163,22 @@ async function play(act){
 function callIt(id){
   const e=busy?null:lineUp(M,id)[0];if(!e)return;
   closeSheet();hikeAt=hike=e.shifted?2.6:M.yourBall?1.9:1.1;
-  V=M;settle();draw();const p=playById(id);mark('you',p.key,'key');drawBars(p.key);
-  if(e.caught)pop('Caught them!','good');else if(e.shifted)pop('They shift!','bad');
-  say(e.caught?`They're stuck in ${M.rivalFormation}!`:e.shifted?`Rivals move to ${M.rivalFormation}. Stay or audible?`:M.yourBall&&!e.same?`They ${e.audible?'adjust to':'answer with'} ${M.rivalFormation}.`:`${p.name} against their ${M.rivalFormation}.`);
+  V=M;settle();draw();const p=currentPlay(M);mark('you',p.key,'key');drawBars(p.key);
+  if(e.shifted)pop('They shift!','bad');
+  say(e.shifted?`Rivals move to ${M.rivalFormation}.${M.audibled?'':' Stay or audible?'}`:M.yourBall&&!e.seen?`They answer with ${M.rivalFormation}.`:`${p.name} against their ${M.rivalFormation}.`);
 }
 const snapNow=()=>{if(!busy&&M.step==='set')play(()=>snapBall(M))};
-function changeIt(){
-  if(busy||clock<=AUDIBLE_COST||!audible(M))return;
-  clock-=AUDIBLE_COST;V=M;settle();draw();say('Audible! Pick a new play, quick.');
+// Audible: open the formation picker. The snap waits, but the play clock does not.
+function pickFormation(){
+  if(busy||picking||clock<=AUDIBLE_COST||!canAudible(M))return;
+  picking=true;drawMain();drawBar();drawClock();say(M.step==='set'?`Keep ${currentPlay(M).name}, new look. Which formation?`:'Line up first. Which formation?');
+}
+function changeIt(name){
+  const e=audible(M,name)[0];if(!e)return;
+  picking=false;clock-=AUDIBLE_COST;V=M;settle();draw();const p=currentPlay(M);
+  if(p){hikeAt=hike=1.9;mark('you',p.key,'key');drawBars(p.key)}
+  if(e.caught)pop('Caught them!','good');
+  say(e.caught?`They're stuck in ${M.rivalFormation}!`:!M.yourBall?`${name} against their ${M.rivalFormation}.`:`They ${p?'adjust to':'answer with'} ${M.rivalFormation}.${p?'':' Call a play.'}`);
 }
 function speak(){const a=M.advice;say(`Expect ${ONE[a.expects]}. Call ${a.name}.`,true)}
 // Phones close apps in the background, so the match is saved before every snap.
@@ -178,13 +190,13 @@ function ready(){
   if(M.step==='call')keep();
   if(M.auto[side(M)])return M.step==='set'?play(()=>snapBall(M)):coachPlays();
   if(held)return say('The clock is stopped. Tap anything when you are ready.');
-  say(canKick(M)?'Fourth down. Kick it or go for it?':canTrick(M)?`Momentum is yours. ${M.yourBall?'Trick play':'All-out blitz'}?`:M.yourBall?'Call a play.':`Rivals come out in ${M.rivalFormation}.`);
+  say(canKick(M)?'Kick or go?':canTrick(M)?`Momentum is yours. ${M.yourBall?'Trick play':'All-out blitz'}?`:M.yourBall?'Call a play.':`Rivals come out in ${M.rivalFormation}.`);
 }
 function coachPlays(){
   const id=run,d=autoDecide(M);
   if(d.act==='kick')return play(()=>kick(M));
   if(d.act==='trick')return play(()=>trickPlay(M));
-  lineUp(M,d.id);V=M;settle();draw();mark('you',playById(d.id).key,'key');
+  lineUp(M,d.id);V=M;settle();draw();mark('you',currentPlay(M).key,'key');
   say(`Coach ${last(COACH[side(M)])} calls ${playById(d.id).name}.`,true);
   autoTimer=setTimeout(()=>{if(id===run&&!busy)play(()=>snapBall(M))},calm?300:650);
 }
@@ -218,7 +230,7 @@ function guide(){
   <p><b>Ask OC, Ask DC:</b> three questions a game for each coordinator.</p>
   <p><b>Stamina:</b> the three bars on a play are its key players. They tire when used, more when they lose, and recover when rested. Rivals tire too.</p>
   <p><b>Play clock:</b> you get ${PLAY_CLOCK} seconds a snap. Run out on offense and it costs 5 yards. On defense, your coach rushes in a call.</p>
-  <p><b>Audible:</b> once per snap, spend ${AUDIBLE_COST} seconds to change the play before the snap. Defenses are slow to adjust, so it can catch them in the wrong look. Rival offenses may shift on you too.</p>
+  <p><b>Audible:</b> once per snap, any time before the ball is snapped, spend ${AUDIBLE_COST} seconds to switch formation. Do it first to see how they react before you call a play. Do it after and your play stays, but the defense often can't adjust in time. Rival offenses may shift on you too.</p>
   <p><b>Momentum</b> fills with good reads and big plays. Full means one trick play: huge upside, real risk.</p>
   <p><b>Auto</b> hands this side of the ball to your coordinator. Offense and defense switch separately.</p>${team('off')}${team('def')}<button class="close d" data-close>Done</button>`;
   if(!$('sheet').open){$('sheet').showModal();$('sheet').scrollTop=0}
@@ -233,7 +245,7 @@ function playbook(sd=shelf,note=''){
   $('sheet').innerHTML=`<div class="head"><h2>${live?'All plays':'Your playbook'}</h2>${live?`<span id="sheetclock" class="d">${Math.ceil(clock)}</span>`:''}</div>
   ${live?'':`<div class="tabs">${['off','def'].map(k=>`<button class="d" data-shelf="${k}" aria-pressed="${k===sd}">${k==='off'?'Offense':'Defense'}</button>`).join('')}</div>`}
   <p class="count">${note||`${fav.length} of ${FAVORITES} favorites. Tap a star to change them${live?', or a play to call it':''}.`}</p>
-  ${(sd==='off'?OFF:DEF).map(t=>`<h3>${NAME[t]}</h3><div class="shelf">${PLAYS.filter(p=>p.side===sd&&p.type===t).map(p=>`<div style="--t:var(--${t})"><button class="pick" data-pick="${p.id}" ${live&&p.id!==M.previous?'':'disabled'}><b class="d">${p.name}</b><span>${p.formation}, ${rating(u,p)}</span>${energyLegs(p.key.map(k=>player(u,k)))}</button><button class="star" data-star="${p.id}" aria-pressed="${fav.includes(p.id)}" aria-label="Favorite ${p.name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.900 6.200 6.700.8-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg></button></div>`).join('')}</div>`).join('')}<button class="close d" data-close>Done</button>`;
+  ${(sd==='off'?OFF:DEF).map(t=>`<h3>${NAME[t]}</h3><div class="shelf">${PLAYS.filter(p=>p.side===sd&&p.type===t).map(p=>live?asCalled(M,p):p).map(p=>`<div style="--t:var(--${t})"><button class="pick" data-pick="${p.id}" ${live?'':'disabled'}><b class="d">${p.name}</b><span>${p.formation}, ${rating(u,p)}</span>${energyLegs(p.key.map(k=>player(u,k)))}</button><button class="star" data-star="${p.id}" aria-pressed="${fav.includes(p.id)}" aria-label="Favorite ${p.name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.900 6.200 6.700.8-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg></button></div>`).join('')}</div>`).join('')}<button class="close d" data-close>Done</button>`;
   if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=y;
 }
 function star(id){
@@ -248,6 +260,8 @@ function star(id){
 $('main').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.id==='go')return start();if(b.dataset.call)return toss(b.dataset.call);if(busy&&!M.over)return;
   if('all' in b.dataset)return playbook();
+  if(b.dataset.form)return changeIt(b.dataset.form);
+  if('keep' in b.dataset){picking=false;draw();const p=currentPlay(M);if(p){mark('you',p.key,'key');drawBars(p.key)}else ready();return}
   callIt(b.dataset.play)};
 $('kick').onclick=()=>{if(!busy)play(()=>kick(M))};
 $('all').onclick=()=>playbook();
@@ -255,12 +269,12 @@ $('bar').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return
   if(b.id==='trick')return play(()=>trickPlay(M));
   if(b.id==='ask'){if(!busy&&askCoach(M)){V=M;draw();speak()}return}
   // auto applies to whichever side is on screen, even mid-play
-  const k=side(V),on=!V.auto[k];M.auto[k]=on;V.auto[k]=on;if(!busy)clock=Math.max(clock,AUDIBLE_COST+3);drawBar();drawClock();
+  const k=side(V),on=!V.auto[k];M.auto[k]=on;V.auto[k]=on;picking=false;if(!busy)clock=Math.max(clock,AUDIBLE_COST+3);drawBar();drawClock();
   if(!busy){clearTimeout(autoTimer);drawMain();ready()}};
-$('audible').onclick=changeIt;
+$('audible').onclick=pickFormation;
 // after running out, the clock waits until you are back
 addEventListener('pointerdown',()=>{if(held&&!busy){held=false;ready()}},true);
-$('talk').onclick=$('svg').onclick=()=>{if(busy)hurry?.();else if(!V.auto[side(V)])snapNow()};
+$('talk').onclick=$('svg').onclick=()=>{if(busy)hurry?.();else if(!V.auto[side(V)]&&!picking)snapNow()};
 $('help').onclick=guide;
 $('sheet').onclick=e=>{const c=e.target.closest('[data-coach]');
   if(c){const y=$('sheet').scrollTop;M[c.dataset.coach==='off'?'oc':'dc']=+c.dataset.v;guide();$('sheet').scrollTop=y}

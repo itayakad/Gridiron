@@ -68,7 +68,7 @@ export const effective=p=>p.ovr-(100-p.energy)*TIRED;
 export const drain=(p,n)=>{p.energy=Math.max(0,p.energy-(p.slot==='QB'?n/2:n))};
 export const rest=(p,n)=>{p.energy=Math.min(100,p.energy+n)};
 // Seconds. The clock itself runs in the UI; the engine only knows what happens when it is spent.
-export const PLAY_CLOCK=15,AUDIBLE_COST=5;
+export const PLAY_CLOCK=30,AUDIBLE_COST=5;
 export const CAUGHT=.75; // chance the defense can't adjust to an audible
 export const SHIFTS=.35; // chance the rival offense shifts after you set your defense
 
