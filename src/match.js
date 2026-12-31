@@ -8,9 +8,9 @@ export const QUARTERS=4,PER_QUARTER=2;           // possessions per quarter: one
 export const REGULATION=QUARTERS*PER_QUARTER;
 export const ASKS=3;                             // coach calls per game, for each coordinator
 
-export function createMatch({oc=75,dc=75,teams=createTeams(),book=defaultBook(),style,auto={off:false,def:false}}={}){
-  const M={version:5,teams,book,oc,dc,auto:{...auto},style:style??{off:OFF[rnd(0,3)],def:DEF[rnd(0,3)]},
-    you:0,rival:0,possession:0,yourBall:true,yard:35,down:1,dist:10,
+export function createMatch({oc=75,dc=75,teams=createTeams(),book=defaultBook(),style,auto={off:false,def:false},first=Math.random()<.5}={}){ // first: you won the toss
+  const M={version:6,teams,book,oc,dc,auto:{...auto},style:style??{off:OFF[rnd(0,3)],def:DEF[rnd(0,3)]},
+    you:0,rival:0,possession:0,first,yourBall:first,yard:35,down:1,dist:10,
     step:'call',play:null,formation:'Base',rivalFormation:'Base',audibled:false,previous:null,fooled:null,recent:[],asks:{off:ASKS,def:ASKS},driveSnaps:0,quarters:Array.from({length:QUARTERS},()=>[0,0]),advice:null,momentum:0,over:false,
     stats:{snaps:0,yards:0,superEffective:0}};
   readyUp(M);
@@ -213,11 +213,15 @@ function score(M,ev,yours,points,how){
 function endDrive(M,ev,start){
   M.possession++;M.driveSnaps=0;
   const even=M.possession%2===0;
-  const settled=even?M.possession>=REGULATION&&M.you!==M.rival:M.possession>=REGULATION-1&&M.rival>M.you;
+  // alternate, except that the other team opens the second half and overtime gets its own toss
+  const half=M.possession===REGULATION/2,next=half?!M.first:M.possession===REGULATION?Math.random()<.5:!M.yourBall;
+  // done once both teams have had their turn, or if the team due the last possession already leads
+  const leads=next?M.you>M.rival:M.rival>M.you;
+  const settled=even?M.possession>=REGULATION&&M.you!==M.rival:M.possession>=REGULATION-1&&leads;
   if(settled){M.over=true;ev.push({type:'FINAL',win:M.you>M.rival,...M.stats});return ev}
-  const overtime=isOvertime(M),halftime=M.possession===REGULATION/2;
+  const overtime=isOvertime(M),halftime=half;
   for(const t of[M.teams.u,M.teams.r])for(const u of[t.off,t.def])u.men.forEach(p=>rest(p,halftime?HALFTIME:BREATHER));
-  M.yourBall=!M.yourBall;M.yard=overtime?50:Math.max(3,Math.min(95,start));M.down=1;M.dist=Math.min(10,100-M.yard);M.recent=[];
+  M.yourBall=next;M.yard=overtime?50:halftime?35:Math.max(3,Math.min(95,start));M.down=1;M.dist=Math.min(10,100-M.yard);M.recent=[];
   readyUp(M);
   ev.push({type:'NEW_DRIVE',yourBall:M.yourBall,yard:M.yard,halftime,quarter:!overtime&&even?quarter(M):0,overtime,firstOvertime:M.possession===REGULATION});
   return ev;

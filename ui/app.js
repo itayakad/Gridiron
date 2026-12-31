@@ -13,7 +13,7 @@ const ord=n=>['','1st','2nd','3rd','4th'][n],spot=y=>y===50?'midfield':y<50?`own
 // M is the live match. V is what the screen shows: during playback it stays at the moment before the snap.
 const saved=()=>{try{const b=JSON.parse(localStorage.getItem('gridiron-playbook'));if(['off','def'].every(k=>Array.isArray(b[k])&&b[k].every(id=>playById(id)?.side===k)))return b}catch{}return defaultBook()};
 const saveBook=()=>{try{localStorage.setItem('gridiron-playbook',JSON.stringify(M.book))}catch{}};
-let M=createMatch({book:saved()}),V=M,started=false,busy=false,run=0,hurry=null,autoTimer=0,hike=0,hikeAt=1,clock=PLAY_CLOCK,held=false;
+let M=createMatch({book:saved()}),V=M,started=false,busy=false,run=0,hurry=null,autoTimer=0,hike=0,hikeAt=1,clock=PLAY_CLOCK,held=false,tossing=false;
 
 $('svg').innerHTML='<rect x="-400" y="-400" width="1190" height="800" fill="#0f2a4a"/><g id="stands">'+Art.stands()+'</g><g id="turf"></g><g id="far"></g><g id="farbars"></g><g id="near"></g><g id="bars"></g>';
 const BENCH=['TE2','WR2','NCB','DT2'];
@@ -56,12 +56,14 @@ function draw(){
   if(started){
     $('down').textContent=V.over?'Final':`${ord(V.down)} and ${V.yard+V.dist>=100?'goal':V.dist}`;
     $('drive').textContent=V.over?(V.quarters.length>4?'After overtime':'After four quarters'):`${isOvertime(V)?'Overtime':`Q${quarter(V)}  ${gameClock(V)}`}, ${V.yourBall?'offense':'defense'}`;
-    $('look').innerHTML=V.over?'':`<b class="d">${V.rivalFormation} ${V.yourBall?'defense':'offense'}</b>They like ${MANY[V.style[rivalSide(V)]]}`;
+    if(tossing){$('down').textContent='Coin toss';$('drive').textContent='Winner gets the ball first'}
+    $('look').innerHTML=V.over||tossing?'':`<b class="d">${V.rivalFormation} ${V.yourBall?'defense':'offense'}</b>They like ${MANY[V.style[rivalSide(V)]]}`;
   }
   drawTeams();drawBars();drawBall();drawMain();drawBar();drawClock();
 }
 function drawMain(){
   const el=$('main');el.className='';
+  if(tossing){el.innerHTML=['Heads','Tails'].map(c=>`<button class="big call d" data-call="${c}" ${tossing==='ask'?'':'disabled'}>${c}</button>`).join('');return}
   if(!started||V.over){
     const rows=V.over?[[V.stats.yards,'yards gained'],[V.stats.superEffective,'super effective calls']]:[['Call','Beat their type to win the snap'],['Audible','Change your mind before the snap'],['Rotate','Players tire, so spread the work']];
     el.innerHTML=`<button class="big d" id="go">${V.over?'Play again':'Kick off'}</button>${V.over?boxScore():''}<ul class="facts">${rows.map(([a,b])=>`<li><span class="d">${a}</span>${b}</li>`).join('')}<li><button class="edit d" data-all>Edit your playbook</button></li></ul>`;return;
@@ -81,7 +83,7 @@ const energyLegs=l=>`<span class="legs">${l.map(x=>`<u style="--e:${Math.max(8,x
 // --- play clock: runs only while you are deciding
 const ticking=()=>started&&!busy&&!held&&!V.over&&!V.auto[side(V)]&&!($('sheet').open&&!browsing)&&!document.hidden;
 function drawClock(){
-  const live=started&&!V.over&&!V.auto[side(V)],el=$('clock'),low=clock<=5;
+  const live=started&&!tossing&&!V.over&&!V.auto[side(V)],el=$('clock'),low=clock<=5;
   el.hidden=!live;el.textContent=Math.ceil(clock);el.style.setProperty('--p',clock/PLAY_CLOCK*100+'%');el.classList.toggle('low',low&&ticking());
   const set=V.step==='set';
   const a=$('audible');a.hidden=!live||busy||!canAudible(V);a.disabled=clock<=AUDIBLE_COST;a.style.setProperty('--h',hike/hikeAt*100+'%');
@@ -100,7 +102,7 @@ setInterval(()=>{
 },100);
 
 function drawBar(){
-  if(!started||V.over){$('bar').innerHTML='';return}
+  if(!started||V.over||tossing){$('bar').innerHTML='';return}
   const a=V.auto[side(V)],full=V.momentum>=100,asks=V.asks[side(V)],who=V.yourBall?'OC':'DC';
   $('bar').innerHTML=(full?`<button id="trick" class="d" ${busy||a||!canTrick(V)?'disabled':''}>${V.yourBall?'Trick play!':'All-out blitz!'}</button>`:`<div id="mo">Momentum<div><i style="width:${V.momentum}%"></i></div></div>`)+`
   <button id="ask" ${busy||a||V.advice||!asks?'disabled':''} aria-label="Ask your ${who}, ${asks} left">Ask ${who}<span class="pips">${Array.from({length:ASKS},(_,i)=>`<i class="${i<asks?'on':''}"></i>`).join('')}</span></button>
@@ -183,9 +185,20 @@ function coachPlays(){
   say(`Coach ${last(COACH[side(M)])} calls ${playById(d.id).name}.`,true);
   autoTimer=setTimeout(()=>{if(id===run&&!busy)play(()=>snapBall(M))},calm?300:650);
 }
-async function start(){
-  clearTimeout(autoTimer);M=createMatch({oc:M.oc,dc:M.dc,auto:M.auto,book:M.book});V=M;started=true;settle();clock=PLAY_CLOCK;held=false;const id=++run;busy=true;draw();
-  pop('Game time!','good');say(`Your ball at ${spot(M.yard)}.`);await pause(1300);if(id!==run)return;
+function start(){
+  clearTimeout(autoTimer);++run;busy=true;started=true;tossing='ask';M=createMatch({oc:M.oc,dc:M.dc,auto:M.auto,book:M.book,first:true});V=M;settle();
+  $('pop').className='d';$('coin').className='d';$('coin').textContent='?';draw();say('Call it in the air.');
+}
+async function toss(call){
+  if(tossing!=='ask')return;const id=++run,won=Math.random()<.5,face=won?call:call==='Heads'?'Tails':'Heads';
+  tossing='air';drawMain();document.querySelectorAll('[data-call]').forEach(b=>b.classList.toggle('not',b.dataset.call!==call));$('coin').className='d flip';say(`${call}...`);await pause(1100);if(id!==run)return;
+  $('coin').className='d';$('coin').textContent=face[0];
+  say(won?`${face}! You get the ball first.`:`${face}. Rivals get it first, and you open the second half.`);await pause(1500);if(id!==run)return;
+  $('coin').className='off';tossing=false;kickOff(won);
+}
+async function kickOff(first){
+  clearTimeout(autoTimer);M=createMatch({oc:M.oc,dc:M.dc,auto:M.auto,book:M.book,first});V=M;started=true;settle();clock=PLAY_CLOCK;held=false;const id=++run;busy=true;draw();
+  pop('Game time!','good');say(M.yourBall?`Your ball at ${spot(M.yard)}.`:`Defense, you're up. Rivals start at ${spot(100-M.yard)}.`);await pause(1300);if(id!==run)return;
   busy=false;draw();ready();
 }
 
@@ -198,7 +211,7 @@ function guide(){
     <div class="men">${u.men.map(p=>`<div>${Art.portrait(p.slot)}<span class="d">${p.ovr}</span> ${p.slot}<br>${p.name}</div>`).join('')}</div>`};
   $('sheet').innerHTML=`<h2>Matchups</h2><div class="chart"><b>Offense</b><b>Beats</b><b>Loses to</b>${OFF.map(t=>tag(t)+tag(DEF.find(d=>CHART[t][d]===1))+tag(DEF.find(d=>CHART[t][d]===-1))).join('')}</div>
   <p><b>Plays:</b> your nine favorites sit on the grid. <b>All plays</b> has the other 15, but browsing burns the clock. Each play brings its own formation. Bigger teams run better, faster teams pass better.</p>
-  <p><b>Quarters:</b> each team gets one drive per quarter. Halftime gives everyone a real rest. A tie goes to overtime.</p>
+  <p><b>Quarters:</b> each team gets one drive per quarter. Whoever loses the coin toss gets the ball first after halftime. Halftime gives everyone a real rest. A tie goes to overtime.</p>
   <p><b>Ask OC, Ask DC:</b> three questions a game for each coordinator.</p>
   <p><b>Stamina:</b> the three bars on a play are its key players. They tire when used, more when they lose, and recover when rested. Rivals tire too.</p>
   <p><b>Play clock:</b> you get ${PLAY_CLOCK} seconds a snap. Run out on offense and it costs 5 yards. On defense, your coach rushes in a call.</p>
@@ -230,7 +243,7 @@ function star(id){
 
 // --- input
 $('main').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
-  if(b.id==='go')return start();if(busy&&!M.over)return;
+  if(b.id==='go')return start();if(b.dataset.call)return toss(b.dataset.call);if(busy&&!M.over)return;
   if('all' in b.dataset)return playbook();
   callIt(b.dataset.play)};
 $('kick').onclick=()=>{if(!busy)play(()=>kick(M))};

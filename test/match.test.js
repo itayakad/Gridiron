@@ -41,22 +41,22 @@ test('the playbook is complete and every play uses players on the field',()=>{
   for(const sd of['off','def']){const b=defaultBook()[sd];assert.equal(b.length,FAVORITES);b.forEach(id=>assert.equal(playById(id).side,sd))}
 });
 test('size helps runs, speed helps passes',()=>{assert.ok(fit('RUN',1,0)>1&&fit('LONG',1,0)<1&&fit('MIDDLE',1,-1)===1)});
-test('any play can be called, not just favorites',()=>{const M=createMatch();assert.ok(!M.book.off.includes('air-six'));assert.ok(lineUp(M,'air-six').length);assert.ok(snapBall(M).length)});
+test('any play can be called, not just favorites',()=>{const M=createMatch({first:true});assert.ok(!M.book.off.includes('air-six'));assert.ok(lineUp(M,'air-six').length);assert.ok(snapBall(M).length)});
 test('tired players make a play worse',()=>{
-  const M=createMatch({style:{off:'RUN',def:'ZONE'}}),e=()=>rankCalls(M).find(c=>c.id==='inside-zone').e,before=e();
+  const M=createMatch({first:true,style:{off:'RUN',def:'ZONE'}}),e=()=>rankCalls(M).find(c=>c.id==='inside-zone').e,before=e();
   player(unit(M),'RB').energy=20;assert.ok(e()<before-.02);
 });
 test('each coordinator can be asked a few times',()=>{
-  const M=createMatch();
+  const M=createMatch({first:true});
   for(const mine of[true,false]){M.yourBall=mine;for(let i=0;i<ASKS;i++){M.advice=null;assert.ok(askCoach(M))}M.advice=null;assert.equal(askCoach(M),null)}
 });
 test('an audible works once per snap and must change the play',()=>{
-  const M=createMatch();assert.equal(audible(M),false);lineUp(M,'power');assert.ok(audible(M));
+  const M=createMatch({first:true});assert.equal(audible(M),false);lineUp(M,'power');assert.ok(audible(M));
   assert.equal(lineUp(M,'power').length,0);assert.ok(lineUp(M,'slants').length);assert.equal(canAudible(M),false);
 });
 test('letting the clock run out costs five yards on offense and forces a call on defense',()=>{
-  const M=createMatch();assert.equal(clockExpired(M)[0].type,'DELAY');assert.deepEqual([M.yard,M.dist,M.down],[30,15,1]);
-  const D=createMatch();while(D.yourBall&&!D.over){if(canKick(D))kick(D);else{lineUp(D,'inside-zone');snapBall(D)}}
+  const M=createMatch({first:true});assert.equal(clockExpired(M)[0].type,'DELAY');assert.deepEqual([M.yard,M.dist,M.down],[30,15,1]);
+  const D=createMatch({first:true});while(D.yourBall&&!D.over){if(canKick(D))kick(D);else{lineUp(D,'inside-zone');snapBall(D)}}
   if(!D.over){const n=D.stats.snaps;assert.equal(clockExpired(D)[0].type,'RUSHED');assert.equal(D.stats.snaps,n+1)}
 });
 test('four quarters, one drive each per quarter, and a clock that only runs down',()=>{
@@ -71,6 +71,14 @@ test('four quarters, one drive each per quarter, and a clock that only runs down
     for(const i of[0,1])assert.equal(M.quarters.reduce((a,x)=>a+x[i],0),i?M.rival:M.you);
   }
 });
+test('the toss decides who opens, and the other team opens the second half',()=>{
+  for(const first of[true,false])for(let n=0;n<200;n++){
+    const M=createMatch({first}),order={};
+    while(!M.over){order[M.possession]=M.yourBall;if(canKick(M))kick(M);else{lineUp(M,any(plays(M)).id);snapBall(M)}}
+    for(let p=0;p<REGULATION;p++)if(p in order)assert.equal(order[p],(p%2===0)===(p<REGULATION/2?first:!first));
+    assert.notEqual(M.you,M.rival);
+  }
+});
 test('balance',()=>{
   const t={energy:[],use:{},audibles:0,games:[]},r=rate({},random),s=rate({},spam),b=rate({},best),x=rate({},sharp,1200,t);
   const a=[55,75,95].map(n=>rate({oc:n,dc:n},auto));
@@ -79,5 +87,6 @@ test('balance',()=>{
   console.log(`random ${pc(r)} | one play all game ${pc(s)} | auto 55/75/95 ${a.map(pc).join(' ')} | best ${pc(b)} | with audibles ${pc(x)} | best with lopsided playbook ${pc(lop)}`);
   console.log(`score ${avg(g=>g.you)}-${avg(g=>g.rival)}, ${avg(g=>g.stats.snaps)} snaps, ${(t.audibles/1200).toFixed(1)} audibles, energy ${(t.energy.reduce((x,y)=>x+y)/t.energy.length).toFixed(0)}`);
   console.log(JSON.stringify(t.use));
+  console.log(`won toss ${pc(rate({first:true},best,2500))} | lost toss ${pc(rate({first:false},best,2500))}`);
   assert.ok(a[0]<a[2]&&s<b&&r<b&&lop<b);
 });

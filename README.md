@@ -1,6 +1,6 @@
 # Gridiron battle
 
-Turn-based football battles. Call a play from your nine favorites (or any of 24 a side), watch the rivals react, then let it snap or audible. Three key players power each play and tire as you use them. You have 15 seconds a snap and one audible, which spends 5 of them. Good reads build momentum for a trick play, each coordinator can be asked three times a game, and either side of the ball can run on Auto. Four quarters, one drive each per quarter.
+Turn-based football battles. Call a play from your nine favorites (or any of 24 a side), watch the rivals react, then let it snap or audible. Three key players power each play and tire as you use them. You have 15 seconds a snap and one audible, which spends 5 of them. Good reads build momentum for a trick play, each coordinator can be asked three times a game, and either side of the ball can run on Auto. A coin toss decides who opens, then four quarters with one drive each per quarter.
 
 ## Layout
 
