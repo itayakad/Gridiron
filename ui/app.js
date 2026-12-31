@@ -2,7 +2,7 @@
 import * as Art from './art.js';
 import {OFF,DEF,CHART,FORMS,coachOdds,PLAY_CLOCK,AUDIBLE_COST} from '../src/rules.js';
 import {NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
-import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,rating,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,read,beats,audible,canAudible,currentPlay,asCalled,clockExpired,quarter,gameClock,isOvertime,ASKS} from '../src/match.js';
+import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,rating,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,beats,audible,canAudible,currentPlay,asCalled,clockExpired,quarter,gameClock,isOvertime,ASKS} from '../src/match.js';
 
 const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const low=t=>NAME[t].toLowerCase(),last=n=>n.split(' ').pop();
@@ -73,15 +73,10 @@ function drawMain(){
   }
   const off=busy||V.step==='set'||V.auto[side(V)],u=unit(V);
   if(off)el.className='wait';
-  el.innerHTML=readBar()+plays(V).map(p=>{
+  el.innerHTML=plays(V).map(p=>{
     const legs=p.key.map(k=>player(u,k)),foe=over(p.type);
     return`<button class="play ${V.advice?.id===p.id?'tip':''} ${V.play===p.id&&(busy||V.step==='set')?'called':''}" data-play="${p.id}" style="--t:var(--${foe})" ${off?'disabled':''} aria-label="${p.name}, ${low(p.type)} from ${p.formation}, beats ${low(foe)}. ${legs.map(x=>`${POSITION[x.pos]} ${Math.round(x.energy)} percent energy`).join(', ')}"><b class="d">${p.name}</b><span>Beats ${BAR[foe].toLowerCase()}</span>${energyLegs(legs)}</button>`}).join('')
    +Array.from({length:FAVORITES-V.book[side(V)].length},()=>`<button class="play empty" data-all ${off?'disabled':''} aria-label="Add a favorite">+</button>`).join('');
-}
-// what they are likely to call. Each color is the color of the plays that beat it.
-function readBar(){
-  const r=read(V);
-  return`<div class="read" role="img" aria-label="They will likely call ${r.map(([t,p])=>`${low(t)} ${Math.round(p*100)} percent`).join(', ')}"><b>Likely</b><div>${r.map(([t,p])=>`<i style="--t:var(--${t});flex-grow:${(p*100).toFixed(1)}">${p>(t==='MIDDLE'||t==='ZBLITZ'?.17:.13)?`${BAR[t]}${p>.24?` ${Math.round(p*100)}%`:''}`:''}</i>`).join('')}</div></div>`;
 }
 // Your call against theirs, why the odds are what they are, and where the snap landed.
 function clashPanel(e){
@@ -214,7 +209,7 @@ function ready(){
   if(M.step==='call')keep();
   if(M.auto[side(M)])return M.step==='set'?play(()=>snapBall(M)):coachPlays();
   if(held)return say('The clock is stopped. Tap anything when you are ready.');
-  say(canKick(M)?'Kick or go?':canTrick(M)?`Momentum is yours. ${M.yourBall?'Trick play':'All-out blitz'}?`:lastPlay||(M.yourBall?'Call a play that beats what they like.':`Rivals come out in ${M.rivalFormation}.`));
+  say(canKick(M)?'Kick or go?':canTrick(M)?`Momentum is yours. ${M.yourBall?'Trick play':'All-out blitz'}?`:lastPlay||(M.yourBall?'Look at how they line up, then call a play.':`Rivals come out in ${M.rivalFormation}.`));
 }
 function coachPlays(){
   const id=run,d=autoDecide(M);
@@ -247,7 +242,7 @@ function guide(){
   browsing=false;const inGame=started&&!M.over;
   $('sheet').innerHTML=`${inGame?`<h2>Paused</h2><div class="pause"><button class="d" data-close>Keep playing</button><button class="d" data-home>Save and go home</button></div>`:''}<h2>${inGame?'Matchups':'How to play'}</h2>
   ${inGame?'':"<p>Every play has a type. Pick one that beats what the other side is about to do.</p>"}
-  <p><b>Read them:</b> the bar above your plays shows what they'll likely call. Tap a play of the <b>same color</b> as the biggest part. That's the play that beats it.</p>
+  <p><b>Colors:</b> each play is the color of what it beats. Look at how they line up before you call one.</p>
   ${[['Your offense',OFF],['Your defense',DEF]].map(([h,l])=>`<div class="chart"><b>${h}</b><b>Beats</b><b>Loses to</b>${l.map(t=>`<span>${NAME[t]}</span>`+tag(over(t))+tag(under(t))).join('')}</div>`).join('')}
   <p><b>The odds:</b> after each snap you see your call against theirs and your chance to win it. The ball lands somewhere on that bar. In the blue, you win the snap.</p>
   <p><b>Plays:</b> your nine favorites sit on the grid. <b>All plays</b> has the other 15, but browsing burns the clock. Each play brings its own formation. Bigger teams run better, faster teams pass better.</p>
