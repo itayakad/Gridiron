@@ -10,7 +10,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
 #score{flex:none;display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 16px}
 #score>div{display:flex;align-items:center;gap:10px}#score .d{font-size:36px;line-height:1}
-#score .mid{display:block;text-align:center;line-height:1.15}#score .mid .d{font-size:19px}#drive{font-size:14px}
+#score .mid{display:block;text-align:center;line-height:1.15}#score .mid .d{font-size:19px}#drive{font-size:14px;font-variant-numeric:tabular-nums}
 
 #scene{flex:1 1 0;min-height:170px;max-height:min(92vw,442px);position:relative;overflow:hidden;background:var(--night)}
 #scene>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -28,15 +28,14 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .joy .b{animation:hop .42s ease-in-out infinite alternate}@keyframes hop{to{transform:translateY(-16px)}}
 @keyframes in{from{opacity:0}}
 .cheer .fans{animation:hop2 .3s ease-in-out infinite alternate}.cheer .f1{animation-delay:.1s}.cheer .f2{animation-delay:.2s}@keyframes hop2{to{transform:translateY(-6px)}}
-#marker{transition:transform .5s}
 #pop{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;font-size:52px;line-height:1;opacity:0;-webkit-text-stroke:8px var(--night);paint-order:stroke fill}
 #pop.on{animation:pop 1.25s}#pop.good{color:var(--gold)}#pop.bad{color:#ffb39e}
 @keyframes pop{0%{opacity:0;transform:scale(.4)}14%{opacity:1;transform:scale(1.14)}24%,78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-20px)}}
 #confetti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:fall 2s linear forwards}@keyframes fall{to{transform:translateY(520px) rotate(680deg)}}
 
-#field{flex:none;position:relative;height:24px;background:repeating-linear-gradient(90deg,#2fae5c 0 10%,#37bd66 10% 20%)}
+#field{flex:none;position:relative;height:24px;background:#2fae5c}
 #field::before,#field::after{content:'';position:absolute;inset:0 auto 0 0;width:7%;background:var(--you)}#field::after{inset:0 0 0 auto;background:var(--rival)}
-#field div{position:absolute;inset:0 7%}#line,#ball{position:absolute;transition:left .7s cubic-bezier(.3,.8,.4,1)}
+#field div{z-index:1;position:absolute;inset:0 7%;background:repeating-linear-gradient(90deg,#ffffff70 0 1px,transparent 1px 10%),repeating-linear-gradient(90deg,#2fae5c 0 10%,#37bd66 10% 20%)}#line,#ball{position:absolute;transition:left .7s cubic-bezier(.3,.8,.4,1)}
 #line{top:0;bottom:0;width:4px;margin-left:-2px;background:var(--gold)}
 #ball{top:5px;width:22px;height:14px;margin-left:-11px;border-radius:50%;background:#8b4a1f;border:2px solid #fff}
 
@@ -54,6 +53,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .play.tip,.play.called{outline:4px solid var(--gold)}.play:disabled{opacity:.35;cursor:default}.play.called:disabled{opacity:1}
 #all,#kick{flex:none;height:50px;border-radius:14px;background:var(--deep);padding:0 13px;font-size:14px;line-height:1.1;box-shadow:0 4px 0 #071a30}#all .d,#kick .d{display:block;font-size:18px}#kick{background:#fff;color:var(--ink)}
 #trick{background:var(--gold)!important;color:var(--ink);font-size:20px!important;justify-content:center}
+.box{grid-column:1/-1;border-collapse:collapse;background:var(--deep);border-radius:14px;text-align:center;font-size:17px}.box th,.box td{padding:7px 4px;font-weight:600}.box th:first-child{text-align:left;padding-left:14px}.box tr:first-child{font-size:14px;color:#cfe0fb}.box .d{font-size:21px;color:var(--gold)}
 .edit{width:100%;background:none;color:#fff;font-size:20px;min-height:28px}
 #bar{flex:none;display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;min-height:46px}#bar:empty{display:none}
 #mo{font-size:14px}#mo div{height:12px;border-radius:6px;background:var(--deep);overflow:hidden;margin-top:4px}#mo div i{display:block;height:100%;border-radius:6px;background:var(--gold);transition:width .4s}

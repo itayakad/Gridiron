@@ -63,7 +63,7 @@ export function callWeights(star,side,sit,recent,own=0,foe=0){
 export function pickWeighted(w){let r=Math.random()*Object.values(w).reduce((a,b)=>a+b);for(const k in w)if((r-=w[k])<=0)return k;return Object.keys(w)[0]}
 
 // Stamina. Tired players play below their rating; the QB tires at half speed because most passes need him.
-export const TIRED=.3,COST=20,HIT=8,REST=3,BREATHER=14;
+export const TIRED=.3,COST=20,HIT=8,REST=3,BREATHER=14,HALFTIME=45;
 export const effective=p=>p.ovr-(100-p.energy)*TIRED;
 export const drain=(p,n)=>{p.energy=Math.max(0,p.energy-(p.slot==='QB'?n/2:n))};
 export const rest=(p,n)=>{p.energy=Math.min(100,p.energy+n)};

@@ -1,22 +1,31 @@
 // The whole match as a state machine. Nothing here draws or waits:
 // every action changes the match and returns a list of events for the UI to play back.
 // A snap: lineUp with a play (the rivals react), then snapBall, with one audible allowed in between.
-import {OFF,DEF,CHART,FORMS,rnd,snap,winProb,fit,kickOdds,coachOdds,formWeights,pickWeighted,callWeights,effective,drain,rest,trick,COST,HIT,REST,BREATHER,CAUGHT,SHIFTS} from './rules.js';
+import {OFF,DEF,CHART,FORMS,rnd,snap,winProb,fit,kickOdds,coachOdds,formWeights,pickWeighted,callWeights,effective,drain,rest,trick,COST,HIT,REST,BREATHER,CAUGHT,SHIFTS,HALFTIME} from './rules.js';
 import {createTeams,PLAYS,playById,defaultBook} from './teams.js';
 
-export const REGULATION=6; // possessions, three each
-export const ASKS=3;       // coach calls per game
+export const QUARTERS=4,PER_QUARTER=2;           // possessions per quarter: one each
+export const REGULATION=QUARTERS*PER_QUARTER;
+export const ASKS=3;                             // coach calls per game, for each coordinator
 
 export function createMatch({oc=75,dc=75,teams=createTeams(),book=defaultBook(),style,auto={off:false,def:false}}={}){
-  const M={version:4,teams,book,oc,dc,auto:{...auto},style:style??{off:OFF[rnd(0,3)],def:DEF[rnd(0,3)]},
+  const M={version:5,teams,book,oc,dc,auto:{...auto},style:style??{off:OFF[rnd(0,3)],def:DEF[rnd(0,3)]},
     you:0,rival:0,possession:0,yourBall:true,yard:35,down:1,dist:10,
-    step:'call',play:null,formation:'Base',rivalFormation:'Base',audibled:false,previous:null,fooled:null,recent:[],asks:ASKS,advice:null,momentum:0,over:false,
+    step:'call',play:null,formation:'Base',rivalFormation:'Base',audibled:false,previous:null,fooled:null,recent:[],asks:{off:ASKS,def:ASKS},driveSnaps:0,quarters:Array.from({length:QUARTERS},()=>[0,0]),advice:null,momentum:0,over:false,
     stats:{snaps:0,yards:0,superEffective:0}};
   readyUp(M);
   return M;
 }
 
 // --- reading the match
+export const isOvertime=M=>M.possession>=REGULATION;
+export const quarter=M=>Math.min(QUARTERS,Math.floor(M.possession/PER_QUARTER)+1);
+// As in the original game, quarters are made of drives and the clock follows from them: it can't cut a drive short.
+export function gameClock(M){
+  if(M.over||isOvertime(M))return'0:00';
+  const each=900/PER_QUARTER,left=900-M.possession%PER_QUARTER*each-Math.min(each-20,M.driveSnaps*38);
+  return`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;
+}
 export const side=M=>M.yourBall?'off':'def';
 export const rivalSide=M=>M.yourBall?'def':'off';
 export const unit=M=>M.teams.u[side(M)];
@@ -76,8 +85,8 @@ export function coachCall(M){
 
 // --- actions
 export function askCoach(M){
-  if(M.over||M.advice||M.asks<1)return null;
-  M.asks--;return M.advice=coachCall(M);
+  if(M.over||M.advice||M.asks[side(M)]<1)return null;
+  M.asks[side(M)]--;return M.advice=coachCall(M);
 }
 // Line up in a play's formation. A defense reacts to you; an offense may shift on you.
 export function lineUp(M,id){
@@ -160,7 +169,7 @@ function tire(M,mine,theirs,youWon){
     for(const p of u.men)key.includes(p.slot)?drain(p,COST+(lost?HIT:0)):rest(p,REST);
 }
 function resolve(M,ev,res,runner,stopper){
-  const off=M.yourBall;M.stats.snaps++;
+  const off=M.yourBall;M.stats.snaps++;M.driveSnaps++;
   if(res.turnover){
     if(!off)charge(M,25);
     ev.push({type:'TURNOVER',kind:res.turnover,by:stopper.name,yoursNow:!off,returned:res.pick6});
@@ -195,19 +204,21 @@ function doKick(M,ev){
   return endDrive(M,ev,Math.max(10,Math.min(80,100-M.yard-rnd(30,41))));
 }
 function score(M,ev,yours,points,how){
+  if(isOvertime(M)&&M.quarters.length===QUARTERS)M.quarters.push([0,0]);
+  M.quarters[isOvertime(M)?QUARTERS:quarter(M)-1][yours?0:1]+=points;
   if(yours)M.you+=points;else{M.rival+=points;if(points===7)charge(M,-25)}
   ev.push({type:'SCORE',by:yours?'you':'rival',points,how,you:M.you,rival:M.rival});
   return endDrive(M,ev,35);
 }
 function endDrive(M,ev,start){
-  M.possession++;
+  M.possession++;M.driveSnaps=0;
   const even=M.possession%2===0;
   const settled=even?M.possession>=REGULATION&&M.you!==M.rival:M.possession>=REGULATION-1&&M.rival>M.you;
   if(settled){M.over=true;ev.push({type:'FINAL',win:M.you>M.rival,...M.stats});return ev}
-  const overtime=M.possession>=REGULATION;
-  for(const t of[M.teams.u,M.teams.r])for(const u of[t.off,t.def])u.men.forEach(p=>rest(p,BREATHER));
+  const overtime=isOvertime(M),halftime=M.possession===REGULATION/2;
+  for(const t of[M.teams.u,M.teams.r])for(const u of[t.off,t.def])u.men.forEach(p=>rest(p,halftime?HALFTIME:BREATHER));
   M.yourBall=!M.yourBall;M.yard=overtime?50:Math.max(3,Math.min(95,start));M.down=1;M.dist=Math.min(10,100-M.yard);M.recent=[];
   readyUp(M);
-  ev.push({type:'NEW_DRIVE',yourBall:M.yourBall,yard:M.yard,overtime,firstOvertime:M.possession===REGULATION});
+  ev.push({type:'NEW_DRIVE',yourBall:M.yourBall,yard:M.yard,halftime,quarter:!overtime&&even?quarter(M):0,overtime,firstOvertime:M.possession===REGULATION});
   return ev;
 }

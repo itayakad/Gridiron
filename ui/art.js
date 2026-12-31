@@ -44,29 +44,50 @@ const player=(team,sd,slot)=>{const p=place(team,sd,slot);
   return`<g class="p ${team}" data-s="${slot}" transform="translate(${p.x} ${p.y}) scale(${p.k.toFixed(3)})">${el(0,1,25,6,'#0b3b22','opacity=".45"')}<ellipse class="ring" cy="1" rx="31" ry="10" fill="none" stroke-width="5"/><g class="b">${figure(slot,team,team==='you')}</g></g>`};
 export const players=(team,sd,slots)=>slots.map(s=>[place(team,sd,s).y,player(team,sd,s)]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('');
 const heat=e=>e<35?'#ff5a3c':e<65?'#ffd23c':'#8ff0ae';
-export const energyColor=heat;
 export function bar(team,sd,slot,energy){
   const p=place(team,sd,slot),y=p.y+(team==='rival'?8:12);
   return`<g transform="translate(${p.x} ${y})"><rect x="-19" y="-4" width="38" height="8" rx="4" fill="#0b1c33"/><rect x="-17" y="-2" width="${(34*energy/100).toFixed(1)}" height="4" rx="2" fill="${heat(energy)}"/></g>`;
 }
-// little overhead picture of a formation for its button
-export function diagram(sd,slots){
-  return`<svg viewBox="0 0 390 130" aria-hidden="true">${slots.map(s=>{const[x,y]=SPOT[sd][s];return`<circle cx="${x}" cy="${sd==='off'?28+y*.9:100-y*.9}" r="17" fill="currentColor"/>`}).join('')}<rect y="${sd==='off'?0:124}" width="390" height="6" rx="3" fill="currentColor" opacity=".45"/></svg>`;
-}
+// --- the field, in perspective. d is yards ahead of the line of scrimmage, which always sits at y 228.
+const HORIZON=80,LINE=228,DEPTH=22,HALF=225;
+const near=d=>DEPTH/(DEPTH+Math.max(d,-14));
+const Y=d=>HORIZON+(LINE-HORIZON)*near(d),W=d=>HALF*near(d),f1=n=>n.toFixed(1);
+const band=(a,b)=>`M${f1(195-W(a))} ${f1(Y(a))}H${f1(195+W(a))}L${f1(195+W(b))} ${f1(Y(b))}H${f1(195-W(b))}Z`;
+const across=(d,t,k=1)=>{const h=t*near(d),w=W(d)*k;return`M${f1(195-w)} ${f1(Y(d)-h/2)}h${f1(2*w)}v${f1(h)}h${f1(-2*w)}Z`};
+const painted=(t,d,x,size,fill,o='')=>{const n=near(d);return n<.13?'':`<text transform="translate(${f1(195+x*W(d))} ${f1(Y(d))}) scale(${f1(n*100)/100} ${f1(n*62)/100})" font-size="${size}" text-anchor="middle" dominant-baseline="central" fill="${fill}" ${o}>${t}</text>`};
 
-export function stadium(){
+// ball, line and first are yards from your own goal line: 0 is your end zone, 100 is theirs.
+export function field(ball,line,first){
+  const at=y=>y-ball,bottom=-12.5,cut=d=>Math.max(bottom,d);let light='',lines='',hash='',o='';
+  const back=at(114),base=Y(back);
+  o+=rc(-400,f1(base),1190,400,0,'#23914a');
+  o+=pa(band(cut(at(0)),at(100)),'#2fae5c');
+  for(let y=0;y<100;y+=10)if(at(y+5)>bottom)light+=band(cut(at(y)),at(y+5));
+  o+=pa(light,'#37bd66');
+  if(at(0)>bottom)o+=pa(band(bottom,at(0)),KIT.you[0]);
+  o+=pa(band(at(100),at(110)),KIT.rival[0]);
+  for(let y=5;y<100;y+=5)if(at(y)>bottom)lines+=across(at(y),y%10?1.6:3);
+  for(const y of[0,100])if(at(y)>bottom)lines+=across(at(y),6);
+  lines+=across(at(110),4);
+  for(const s of[-1,1])lines+=`M${f1(195+s*W(bottom))} ${f1(Y(bottom))}L${f1(195+s*W(at(110)))} ${f1(Y(at(110)))}h${f1(s*7*near(at(110)))}L${f1(195+s*(W(bottom)+7*near(bottom)))} ${f1(Y(bottom))}Z`;
+  for(let y=1;y<100;y++){const d=at(y);if(y%5&&d>bottom&&d<45)for(const x of[-.24,.24]){const n=near(d);hash+=`M${f1(195+x*W(d)-5*n)} ${f1(Y(d))}h${f1(10*n)}v${f1(2*n)}h${f1(-10*n)}Z`}}
+  o+=pa(lines,'#fff','opacity=".85"')+pa(hash,'#fff','opacity=".6"');
+  for(let y=10;y<100;y+=10)if(at(y)>bottom+1)for(const x of[-.66,.66])o+=painted(y>50?100-y:y,at(y)+1.6,x,34,'#fff','opacity=".9"');
+  o+=painted('RIVALS',at(105),0,62,'#fff','letter-spacing="14"');
+  if(at(-5)>bottom)o+=painted('HOME',at(-5),0,46,'#fff','letter-spacing="14"');
+  // goalposts, at the back of their end zone
+  const n=near(at(110)),x=26*n*2.1,p=Y(at(110)),t=Math.max(1.6,6*n),bar=p-34*n*1.7,top=p-120*n*1.7;
+  o+=pa(`M195 ${f1(p)}V${f1(bar)}M${f1(195-x)} ${f1(top)}V${f1(bar)}H${f1(195+x)}V${f1(top)}`,'none',`stroke="#ffd23c" stroke-width="${f1(t)}" stroke-linecap="round" stroke-linejoin="round"`);
+  if(at(line)>bottom)o+=pa(across(at(line),5),'#5fb6ff');
+  if(first<100&&first>0&&at(first)>bottom)o+=pa(across(at(first),6),'#ffd23c');
+  return{markup:o,stands:`translate(195 ${f1(base)}) scale(${f1(100*(near(back)/near(90))**.62)/100}) translate(-195 -104)`};
+}
+export function stands(){
   let seed=4;const rand=()=>(seed=(seed*16807)%2147483647)/2147483647;
-  let o=rc(-300,-300,990,420,0,'#0f2a4a')+pa('M-300 60Q195-28 690 60V96H-300Z','#1d4470'),fans=['','',''];
+  let o=pa('M-300 60Q195-28 690 60V96H-300Z','#1d4470'),fans=['','',''];
   const c=['#2458e6','#f0522b','#ffd23c','#e8eefc','#7fa6d8','#365f92','#365f92'];
   for(let r=0;r<5;r++)for(let i=-34;i<78;i++)fans[(i+99)%3]+=el(i*9+(r%2)*4.5,+(34+r*12+Math.max(0,Math.abs(i-22)-24)*.3+rand()*2).toFixed(1),3.7,4.2,c[Math.floor(rand()*7)]);
-  o+=fans.map((f,i)=>`<g class="fans f${i}">${f}</g>`).join('');
-  for(const x of[46,344])o+=pa(`M${x-22} 22H${x+22}L${x+90} 372H${x-90}Z`,'#fff','opacity=".07"');
-  o+=rc(-300,92,990,12,0,'#f7f9ff');
+  o+=fans.map((f,i)=>`<g class="fans f${i}">${f}</g>`).join('')+rc(-300,92,990,12,0,'#f7f9ff');
   for(let x=-300;x<690;x+=62)o+=rc(x,96,x%4?34:46,4,2,x%3?'#2458e6':'#f0522b');
-  o+=rc(-300,370,990,40,0,'#37bd66');
-  const Y=t=>+(104+268*t**1.7).toFixed(1);
-  for(let i=0;i<8;i++)o+=rc(-300,Y(i/8),990,+(Y((i+1)/8)-Y(i/8)+1).toFixed(1),0,i%2?'#2fae5c':'#37bd66');
-  for(let i=1;i<8;i++)o+=rc(-300,Y(i/8),990,+(1+Y(i/8)/200).toFixed(1),0,'#fff','opacity=".7"');
-  for(const s of[-1,1])for(let i=1;i<24;i++){const t=(i/24)**1.7;o+=rc(+(191+s*(34+70*t)).toFixed(1),Y(i/24),+(4+6*t).toFixed(1),+(1+1.6*t).toFixed(1),0,'#fff','opacity=".7"')}
   return o;
 }
