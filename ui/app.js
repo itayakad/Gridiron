@@ -19,7 +19,7 @@ const place=m=>{const y=m.yourBall?m.yard:100-m.yard;return y===50?'50':y<50?`OW
 const saved=()=>{try{const b=JSON.parse(localStorage.getItem('gridiron-playbook'));if(['off','def'].every(k=>Array.isArray(b[k])&&b[k].every(id=>playById(id)?.side===k)))return b}catch{}return defaultBook()};
 const load=(k,d)=>{try{return{...d,...JSON.parse(localStorage.getItem(k))}}catch{return d}},store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const saveBook=()=>{try{localStorage.setItem('gridiron-playbook',JSON.stringify(M.book))}catch{}};
-let M=createMatch({book:saved(),...load('gridiron-coaches',{oc:75,dc:75})}),V=M,started=false,busy=false,run=0,hurry=null,autoTimer=0,clock=PLAY_CLOCK,held=false,tossing=false,picking=false,clash=null,lastPlay='',lesson=null;
+let M=createMatch({book:saved(),...load('gridiron-coaches',{oc:75,dc:75})}),V=M,started=false,busy=false,run=0,hurry=null,autoTimer=0,clock=PLAY_CLOCK,held=false,tossing=false,picking=false,clash=null,lastPlay='',lesson=null,walking=false,deciding=false;
 
 $('svg').innerHTML='<rect x="-400" y="-400" width="1190" height="800" fill="#0f2a4a"/><g id="stands">'+Art.stands()+'</g><g id="turf"></g><g id="far"></g><g id="farbars"></g><g id="links"></g><g id="near"></g><g id="bars"></g><g id="marks"></g>';
 const onField=(sd,name)=>{const f=FORMS[sd][name];return SLOTS[sd].filter(s=>SUBS.includes(s)?s===f.in:s!==f.out)};
@@ -27,7 +27,7 @@ const onField=(sd,name)=>{const f=FORMS[sd][name];return SLOTS[sd].filter(s=>SUB
 // --- drawing
 // where each side's free safety stands: [yours, theirs]
 const huddled=()=>V.step==='call'&&!(busy&&V!==M)&&!V.over;
-const helps=()=>{if(huddled())return['huddle',V.yourBall?'huddle':''];const h=lookOf(V).help;return V.yourBall?['',h]:[V.step==='set'?h:'deep','']};
+const helps=()=>{if(huddled())return['huddle',V.yourBall||deciding?'huddle':''];if(deciding&&V.yourBall)return['','huddle'];const h=lookOf(V).help;return V.yourBall?['',h]:[V.step==='set'?h:'deep','']};
 const squad11=(mineTeam)=>{const sd=mineTeam?side(V):rivalSide(V),h=helps()[mineTeam?0:1];return h==='huddle'?SLOTS[sd]:onField(sd,mineTeam?V.formation:V.rivalFormation)};
 // Ratings on jerseys. Before a call: every rival, soft spots in green and stars in red. After: your matchups.
 const tone=n=>n>=3?'up':n<=-3?'dn':'even';
@@ -47,10 +47,29 @@ const hideMarks=()=>{$('links').innerHTML=$('marks').innerHTML=''};
 // On defense you don't know their play, so you see how your call covers everyone who can hurt you.
 const threats=()=>{const c=currentPlay(V);return[...battles(V,{type:'MIDDLE',key:onField('off',V.rivalFormation).filter(k=>/^(WR|TE)/.test(k))},c),...battles(V,{type:'RUN',key:['RB']},c)]};
 let stamp='';
+// Players jog from where they were to where they belong. Subs come from the sideline and leave to it.
+const JOG=600,was={};
+const at=e=>e.getAttribute('transform').match(/-?[\d.]+/g).map(Number),post=(e,[x,y,k])=>e.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k})`);
+function put(id,sd,markup){
+  const g=$(id),old=new Map([...g.children].map(e=>[e.dataset.s,e])),jog=was[id]===sd&&old.size&&!calm&&!document.hidden,edge=x=>x<195?-45:435;
+  was[id]=sd;g.innerHTML=markup;const token=g.token={};if(!jog)return;
+  const moves=[...g.children].map((e,i)=>{const to=at(e),o=old.get(e.dataset.s);old.delete(e.dataset.s);return{e,to,from:o?at(o):[edge(to[0]),to[1],to[2]],i}});
+  for(const e of old.values()){const from=at(e);g.append(e);moves.push({e,from,to:[edge(from[0]),from[1],from[2]],off:true,i:moves.length})}
+  if(moves.every(m=>m.from.every((v,i)=>Math.abs(v-m.to[i])<.5)))return;
+  for(const k of['links','marks','bars','farbars']){const el=$(k);el.classList.remove('hush');void el.getBoundingClientRect();el.classList.add('hush')}
+  const t0=performance.now(),step=now=>{
+    if(g.token!==token)return;const t=Math.min(1,Math.max(0,(now-t0)/JOG)),q=t*t*(3-2*t);
+    for(const{e,from,to,off,i}of moves){
+      if(t===1){off?e.remove():post(e,to);continue}
+      const far=Math.hypot(to[0]-from[0],to[1]-from[1]),hop=far>6?Math.abs(Math.sin(t*Math.PI*4+i))*4*(1-t*t):0;
+      post(e,[from[0]+(to[0]-from[0])*q,from[1]+(to[1]-from[1])*q-hop,from[2]+(to[2]-from[2])*q]);
+    }
+    if(t<1)requestAnimationFrame(step)};
+  step(t0);
+}
 function drawTeams(){
   const [a,b]=helps(),id=[side(V),V.formation,V.rivalFormation,a,b].join();if(id===stamp)return;stamp=id;
-  $('far').innerHTML=Art.players('rival',rivalSide(V),squad11(false),b);
-  $('near').innerHTML=Art.players('you',side(V),squad11(true),a);
+  put('far',rivalSide(V),Art.players('rival',rivalSide(V),squad11(false),b));put('near',side(V),Art.players('you',side(V),squad11(true),a));
 }
 // a bar appears only when it matters: a tiring player, or one of the key players on this play
 function drawBars(mine=[],theirs=[]){
@@ -96,10 +115,10 @@ function draw(){
     const has=V.over||tossing?null:V.yourBall;$('youball').classList.toggle('on',has===true);$('rivalball').classList.toggle('on',has===false);
     if(tossing){$('down').textContent='Coin toss';$('drive').textContent='Winner gets the ball first'}
     const lately=V.seen[rivalSide(V)].map(x=>FORMS.def[x]?x:BAR[x]).join(', ');
-    $('look').innerHTML=V.over||tossing?'':V.yourBall?(huddled()?`<b class="d">Huddle</b>${lately?`They showed ${lately}`:'Pick a play'}`:`<b class="d">${V.rivalFormation}, ${where(lookOf(V).help)}</b>${PLAIN[V.rivalFormation]}${{left:', right side open',right:', left side open'}[lookOf(V).help]??''}`):`<b class="d">${V.rivalFormation} offense</b>${lately?`They ran ${lately}`.replace('They ran','Last calls:'):''}`;
+    $('look').innerHTML=V.over||tossing?'':deciding?`<b class="d">${V.yourBall?'Defense':'Offense'} is deciding</b>${V.yourBall?'Your clock is stopped':lately?`Last calls: ${lately}`:'They line up first'}`:V.yourBall?(huddled()?`<b class="d">Huddle</b>${lately?`They showed ${lately}`:'Pick a play'}`:`<b class="d">${V.rivalFormation}, ${where(lookOf(V).help)}</b>${PLAIN[V.rivalFormation]}${{left:', right side open',right:', left side open'}[lookOf(V).help]??''}`):`<b class="d">${V.rivalFormation} offense</b>${lately?`They ran ${lately}`.replace('They ran','Last calls:'):''}`;
   }
   $('help').hidden=V.over;
-  drawTeams();drawBars();if(!started||tossing||V.over||busy)hideMarks();else if(V.step==='call')scoutThem();
+  drawTeams();drawBars();if(!started||tossing||V.over||(busy&&!walking)||(walking&&V.step==='set'))hideMarks();else if(V.step==='call')scoutThem();
   drawBall();drawMain();drawBar();drawClock();
 }
 const card=(p,u,off)=>{const legs=p.key.map(k=>player(u,k));
@@ -109,7 +128,7 @@ const rows=(legs,type)=>`<div class="legs3">${legs.map(l=>`<div class="${tone(l.
 // at the line: your call and every battle it sets up
 function linePanel(){
   const p=currentPlay(V),[us,them]=V.yourBall?numbers(p.formation,lookOf(V)):numbers(V.rivalFormation,p),f=V.yourBall?[us,'blockers',them,'defenders']:[them,'defenders',us,'blockers'];
-  return`<div class="line"><div class="call mine"><b class="d">${p.name}</b>${spotOf(p)}<span>${NAME[p.type]}, ${p.formation}${p.side==='def'?`<br>${goes(p)}`:''}</span></div>${rows(V.yourBall?battles(V):threats(),V.yourBall?null:p.type)}${V.yourBall&&p.type!=='RUN'?'':`<p>Up front: ${f[0]} ${f[1]} against ${f[2]} ${f[3]}</p>`}</div>`;
+  return`<div class="line"><div class="call mine"><b class="d">${p.name}</b>${spotOf(p)}<span>${NAME[p.type]}, ${p.formation}${p.side==='def'?`<br>${goes(p)}`:''}</span></div>${deciding?'<p>Your matchups show once they line up.</p>':rows(V.yourBall?battles(V):threats(),V.yourBall?null:p.type)+(V.yourBall&&p.type!=='RUN'?'':`<p>Up front: ${f[0]} ${f[1]} against ${f[2]} ${f[3]}</p>`)}</div>`;
 }
 function drawMain(){
   const el=$('main');el.className='';
@@ -121,7 +140,7 @@ function drawMain(){
   if(picking){
     const u=unit(V);el.innerHTML=audibles(V).map(p=>card(p,u,false)).join('')+'<button class="keep" data-keep>Keep the play</button>';return;
   }
-  if(V.step==='set'&&!busy){el.innerHTML=linePanel();return}
+  if(V.step==='set'&&(!busy||walking)){el.innerHTML=linePanel();return}
   const off=busy||V.auto[side(V)],u=unit(V);
   if(off)el.className='wait';
   el.innerHTML=plays(V).map(p=>card(p,u,off)).join('')
@@ -143,7 +162,7 @@ function boxScore(){
 }
 const energyLegs=l=>`<span class="legs">${l.map(x=>`<u style="--e:${Math.max(8,x.energy)}%;--c:${x.energy<35?'#ff5a3c':x.energy<65?'#ffd23c':'#8ff0ae'}"></u>`).join('')}</span>`;
 // --- play clock: runs only while you are deciding
-const ticking=()=>started&&!lesson&&!busy&&!held&&!V.over&&!V.auto[side(V)]&&!($('sheet').open&&!browsing)&&!document.hidden;
+const ticking=()=>started&&!lesson&&(!busy||(walking&&!deciding&&V.step==='set'))&&!held&&!V.over&&!V.auto[side(V)]&&!($('sheet').open&&!browsing)&&!document.hidden;
 function drawClock(){
   const live=started&&!tossing&&!V.over&&!V.auto[side(V)],el=$('clock'),low=clock<=5;
   el.hidden=!live;el.textContent=Math.ceil(clock);el.style.setProperty('--p',clock/PLAY_CLOCK*100+'%');el.classList.toggle('low',low&&ticking());
@@ -165,8 +184,8 @@ setInterval(()=>{
 function drawBar(){
   if(!started||V.over||tossing){$('bar').innerHTML='';return}
   const a=V.auto[side(V)],full=V.momentum>=100,asks=V.asks[side(V)],who=V.yourBall?'OC':'DC';
-  const set=V.step==='set'&&!busy&&!a&&!picking;
-  $('bar').innerHTML=set?`<button id="audible" ${canAudible(V)&&audibles(V).length?'':'disabled'}><span class="d">Audible</span>Costs ${AUDIBLE_COST} sec</button><button id="snap" class="d">${V.yourBall?'Snap':'Ready'}</button>`:picking?'<div></div>':(full?`<button id="trick" class="d" ${busy||a||!canTrick(V)?'disabled':''}>${V.yourBall?'Trick play!':'All-out blitz!'}</button>`:`<div id="mo">Momentum<div><i style="width:${V.momentum}%"></i></div></div>`)+`
+  const set=V.step==='set'&&(!busy||walking)&&!a&&!picking;
+  $('bar').innerHTML=set?`<button id="audible" ${!busy&&canAudible(V)&&audibles(V).length?'':'disabled'}><span class="d">Audible</span>Costs ${AUDIBLE_COST} sec</button><button id="snap" class="d" ${busy?'disabled':''}>${V.yourBall?'Snap':'Ready'}</button>`:picking?'<div></div>':(full?`<button id="trick" class="d" ${busy||a||!canTrick(V)?'disabled':''}>${V.yourBall?'Trick play!':'All-out blitz!'}</button>`:`<div id="mo">Momentum<div><i style="width:${V.momentum}%"></i></div></div>`)+`
   <button id="ask" ${busy||a||V.advice||!asks?'disabled':''} aria-label="Ask your ${who}, ${asks} left">Ask ${who}<span class="pips">${Array.from({length:ASKS},(_,i)=>`<i class="${i<asks?'on':''}"></i>`).join('')}</span></button>`;
   if(!picking)$('bar').innerHTML+=`
   <button id="auto" class="${a?'on':''}" role="switch" aria-checked="${a}" aria-label="Auto ${V.yourBall?'offense':'defense'}">Auto<span class="sw"></span></button>`;
@@ -216,26 +235,44 @@ const SHOW={
   async PUNT(e){settle();say(e.by==='you'?'You punt it away.':'Rivals punt it away.');await pause(900)},
   async SCORE(e){const you=e.by==='you';clear('down','key');document.querySelectorAll('.p.'+e.by).forEach(x=>x.classList.add('joy'));celebrate(you);
     $('you').textContent=e.you;$('rival').textContent=e.rival;pop(HOW[e.how],you?'good':'bad');say(`${e.points} points for ${you?'you':'the rivals'}.`);await pause(1800)},
-  async NEW_DRIVE(e){V=M;clash=null;lastPlay='';settle();draw();if(e.firstOvertime){pop('Overtime!');say('All tied up. Overtime starts at midfield.');await pause(1200)}
+  async NEW_DRIVE(e){V=M;deciding=!e.yourBall;clash=null;lastPlay='';settle();draw();if(e.firstOvertime){pop('Overtime!');say('All tied up. Overtime starts at midfield.');await pause(1200)}
     else if(e.halftime){pop('Halftime');say(`${V.you} to ${V.rival} at the half. Everyone gets a rest.`);await pause(1700)}
     else if(e.quarter){pop(`${ord(e.quarter)} quarter`);await pause(900)}
     say(e.yourBall?`Your ball at ${spot(e.yard)}. Offense, take the field!`:`Time to defend. Rivals start at ${spot(100-e.yard)}.`);await pause(1000)},
-  async FINAL(e){V=M;clash=null;settle();draw();if(e.win)document.querySelectorAll('.p.you').forEach(x=>x.classList.add('joy'));celebrate(e.win);pop(e.win?'You win!':'You lose',e.win?'good':'bad');say(e.win?`You beat the rivals ${V.you} to ${V.rival}.`:`The rivals beat you ${V.rival} to ${V.you}.`)}
+  async FINAL(e){V=M;deciding=false;clash=null;settle();draw();if(e.win)document.querySelectorAll('.p.you').forEach(x=>x.classList.add('joy'));celebrate(e.win);pop(e.win?'You win!':'You lose',e.win?'good':'bad');say(e.win?`You beat the rivals ${V.you} to ${V.rival}.`:`The rivals beat you ${V.rival} to ${V.you}.`)}
 };
 async function play(act){
-  clearTimeout(autoTimer);const id=++run;clash=null;V=structuredClone(M);const events=act();if(!M.over)keep(); // saved before it plays out, so closing the app can't undo a snap
+  clearTimeout(autoTimer);const id=++run;walking=deciding=false;clash=null;V=structuredClone(M);const events=act();if(!M.over)keep(); // saved before it plays out, so closing the app can't undo a snap
   if(events.some(e=>e.type==='RUSHED')){V.formation=M.formation;V.rivalFormation=M.rivalFormation;V.play=M.play;V.step='set'}
   busy=true;picking=false;drawTeams();drawMain();drawBar();drawClock();
   for(const e of events){await SHOW[e.type](e);if(id!==run)return}
   V=M;busy=false;clash=null;clock=PLAY_CLOCK;if(V.over){keep();record();drawMain();drawBar();drawClock();return}
   if(lesson){lesson.played?.();return}
+  nextSnap(id);
+}
+const halt=()=>{walking=deciding=false};
+// On defense the rivals break their huddle first, and your clock starts once you can see them.
+async function nextSnap(id){
+  if(!M.yourBall){
+    walking=deciding=busy=true;keep();settle();draw();say('They huddle up.');await pause(JOG+300);if(id!==run)return;
+    deciding=false;draw();say(`They line up in ${M.rivalFormation}.`);await pause(JOG+50);if(id!==run)return;
+    walking=busy=false;
+  }
   settle();draw();ready();
 }
+// You picked a play: your players jog out. A defense then takes a moment to answer, with your clock stopped. False if something else took over.
+async function walkOut(note){
+  const id=++run;clearTimeout(autoTimer);walking=busy=true;deciding=M.yourBall;V=M;settle();draw();keep();const key=()=>mark('you',currentPlay(M).key,'key');key();
+  say(note??(M.yourBall?"The defense is deciding how to line up.":'Your defense gets set.'),!!note);
+  if(deciding){await pause(JOG+600);if(id!==run)return false;deciding=false;draw();key();if(!note)say(`They line up in ${M.rivalFormation}.`)}
+  await pause(JOG+50);if(id!==run)return false;
+  walking=busy=false;draw();return true;
+}
 // Picking a play commits you. The other side lines up, and only then do you see the battles.
-function callIt(id){
+async function callIt(id){
   if(busy)return;const e=lineUp(M,id)[0];if(!e)return;
-  closeSheet();V=M;settle();draw();drawBar();preview();keep();
-  if(e.theirAudible){pop('They audible!','bad');say('Their quarterback saw your look and changed the play.')}
+  closeSheet();if(!await walkOut())return;if(M.auto[side(M)])return ready();
+  preview();if(e.theirAudible){pop('They audible!','bad');say('Their quarterback saw your look and changed the play.')}
 }
 function preview(lead=''){
   const p=currentPlay(M);mark('you',p.key,'key');
@@ -273,16 +310,16 @@ function ready(){
   if(held)return say('The clock is stopped. Tap anything when you are ready.');
   say(canKick(M)?'Kick or go?':canTrick(M)?`Momentum is yours. ${M.yourBall?'Trick play':'All-out blitz'}?`:lastPlay||(M.yourBall?'Pick a play. Green ratings are in your favor.':`Rivals line up in ${M.rivalFormation}. Pick a call.`));
 }
-function coachPlays(){
-  const id=run,d=autoDecide(M);
+async function coachPlays(){
+  const d=autoDecide(M);
   if(d.act==='kick')return play(()=>kick(M));
   if(d.act==='trick')return play(()=>trickPlay(M));
-  lineUp(M,d.id);V=M;settle();draw();preview();drawBar();
-  say(`Coach ${last(COACH[side(M)])} calls ${playById(d.id).name}.`,true);
-  autoTimer=setTimeout(()=>{if(id===run&&!busy)play(()=>snapBall(M))},calm?450:1350);
+  lineUp(M,d.id);const note=`Coach ${last(COACH[side(M)])} calls ${playById(d.id).name}.`;
+  if(!await walkOut(note))return;const id=run;if(!M.auto[side(M)])return preview();
+  preview();say(note,true);autoTimer=setTimeout(()=>{if(id===run&&!busy)play(()=>snapBall(M))},calm?450:1350);
 }
 function start(){
-  clearTimeout(autoTimer);++run;busy=true;started=true;tossing='ask';M=createMatch({oc:M.oc,dc:M.dc,auto:M.auto,book:M.book,first:true});V=M;settle();
+  clearTimeout(autoTimer);++run;halt();busy=true;started=true;tossing='ask';M=createMatch({oc:M.oc,dc:M.dc,auto:M.auto,book:M.book,first:true});V=M;settle();
   $('pop').className='d';$('coin').className='d';$('coin').textContent='?';draw();say('Call it in the air.');
 }
 async function toss(call){
@@ -293,9 +330,9 @@ async function toss(call){
   $('coin').className='off';tossing=false;kickOff(won);
 }
 async function kickOff(first){
-  clearTimeout(autoTimer);clash=null;lastPlay='';M=createMatch({oc:M.oc,dc:M.dc,auto:M.auto,book:M.book,first});V=M;started=true;settle();clock=PLAY_CLOCK;held=false;const id=++run;busy=true;draw();
+  clearTimeout(autoTimer);clash=null;lastPlay='';M=createMatch({oc:M.oc,dc:M.dc,auto:M.auto,book:M.book,first});V=M;started=true;settle();clock=PLAY_CLOCK;held=false;const id=++run;busy=true;walking=false;deciding=!first;draw();
   pop('Game time!','good');say(M.yourBall?`Your ball at ${spot(M.yard)}.`:`Defense, you're up. Rivals start at ${spot(100-M.yard)}.`);await pause(1300);if(id!==run)return;
-  busy=false;draw();ready();
+  busy=false;nextSnap(id);
 }
 
 // --- guide
@@ -391,7 +428,7 @@ $('sheet').addEventListener('close',()=>{browsing=false});
 const LEARNED='gridiron-learned';
 const learned=()=>{try{return!!(localStorage.getItem(LEARNED)||localStorage.getItem('gridiron-record')||localStorage.getItem(SAVE))}catch{return true}};
 function startLesson(){
-  closeSheet();clearTimeout(autoTimer);const me=lesson={},id=++run;hurry?.();
+  closeSheet();clearTimeout(autoTimer);const me=lesson={},id=++run;halt();hurry?.();
   M=tutorialMatch();V=M;started=true;busy=false;held=false;tossing=false;picking=false;clash=null;lastPlay='';clock=PLAY_CLOCK;stamp='';
   $('pop').className='d';$('coin').className='off';enter();settle();draw();say('');
   const live=()=>lesson===me;
@@ -401,7 +438,7 @@ function startLesson(){
   };
   const wait=set=>new Promise(r=>set(v=>{if(live())r(v)}));
   teach({
-    scene(name){stage(M,name);V=M;settle();draw();say('')},
+    scene(name){halt();stage(M,name);V=M;settle();draw();say('')},
     say:(text,at,button='Next')=>wait(done=>{me.tap=null;show(text,at,button);me.next=done}),
     act:(text,at)=>wait(done=>{show(text,at);me.next=null;me.tap={at,done}}),
     played:()=>wait(done=>{me.played=done}),
@@ -422,7 +459,7 @@ document.addEventListener('click',e=>{
   if(!lesson)return;const hide=()=>{$('tip').hidden=true;$('spot').style.cssText='display:none'},stop=()=>{e.stopPropagation();e.preventDefault()};
   if(e.target.closest('[data-skip]')){stop();return goHome()}
   if(e.target.closest('[data-next]')){stop();const f=lesson.next;lesson.next=null;hide();return f?.()}
-  const t=lesson.tap;if(t&&e.target.closest(t.at)){lesson.tap=null;hide();return setTimeout(()=>t.done())}
+  const t=lesson.tap;if(t&&e.target.closest(t.at)){lesson.tap=null;hide();const go=()=>walking?setTimeout(go,60):t.done();return void setTimeout(go)}
   if($('game').contains(e.target)||e.target.closest('#tip'))stop();
 },true);
 function endLesson(){
@@ -438,8 +475,8 @@ function record(){
 let paused=null;
 function goHome(){
   // stop whatever is playing; the match itself is already resolved and saved
-  ++run;clearTimeout(autoTimer);hurry?.();closeSheet();
-  if(lesson)endLesson();else if(started&&!tossing){if(M.over){if(busy){keep();record()}}else if(!busy)keep()}
+  ++run;clearTimeout(autoTimer);halt();hurry?.();closeSheet();
+  if(lesson)endLesson();else if(started&&!tossing){if(M.over){if(busy){keep();record()}}else if(!busy||walking)keep()}
   started=false;busy=false;picking=false;clash=null;lastPlay='';tossing=false;$('coin').className='off';settle();$('game').hidden=true;$('home').hidden=false;
   paused=kept();const r=load('gridiron-record',{w:0,l:0,streak:0,last:null}),n=Math.abs(r.streak);
   $('record').innerHTML=r.w+r.l?`<div><b class="d">${r.w}-${r.l}</b>Record</div><div><b class="d">${n}</b>${r.streak>0?'Win streak':'Losing streak'}</div><div><b class="d">${r.last[0]}-${r.last[1]}</b>Last game, ${r.last[0]>r.last[1]?'won':'lost'}</div>`:'<p>Read the rival. Call the play. Win the snap.</p>';

@@ -44,7 +44,7 @@ const RING=[[-75,-.88],[-25,-1],[25,-1],[75,-.88],[-138,-.48],[138,-.48],[-140,.
 const turned=(sd,slot)=>HUDDLE[sd].indexOf(slot)>=6; // the near side has its back to us
 function huddle(team,sd,slot){
   const[x,d]=RING[HUDDLE[sd].indexOf(slot)],mine=team==='you';
-  return{x:195+x*(mine?1.12:1),y:(mine?299:181)+d*(mine?33:29),k:(mine?.62:.53)+d*.04};
+  return{x:195+x*(mine?(sd==='def'?-1.12:1.12):1),y:(mine?299:181)+d*(mine?33:29),k:(mine?.62:.53)+d*.04};
 }
 export function place(team,sd,slot,help){
   if(help==='huddle')return huddle(team,sd,slot);
