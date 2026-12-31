@@ -80,7 +80,7 @@ nav button:active,#play:active{transform:translateY(3px)}
 .result{text-align:center;font-size:29px;line-height:1.1;min-height:32px}.result.on{animation:in .15s}
 .play em{font-style:normal;font-weight:800;font-size:13px;white-space:nowrap;letter-spacing:-.3px}.to{color:var(--gold)}.play .to{font-size:15px;letter-spacing:0}.arrow{width:23px;height:23px;flex:none}.arrow path{fill:none;stroke:var(--gold);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .dots{display:inline-flex;gap:3px}.dots u{width:8px;height:8px;border-radius:50%;border:2px solid var(--gold)}.dots .on{background:var(--gold)}
-.aim{display:flex;flex-direction:column;align-items:center;gap:4px}.play .aim,.pick .aim{position:absolute;right:8px;bottom:18px;min-height:35px}
+.aim{display:flex;flex-direction:column;align-items:center;gap:4px}.play .aim,.pick .aim{position:absolute;right:8px;bottom:18px}
 .line .aim{flex-direction:row;gap:8px;margin:0 auto 0 12px}
 #tip p .arrow,#sheet p .arrow{width:19px;height:19px;vertical-align:-3px}#tip p .arrow path,#sheet p .arrow path{stroke:var(--ink)}#tip p .dots u,#sheet p .dots u{border-color:var(--ink)}#tip p .dots .on,#sheet p .dots .on{background:var(--ink)}
 .dbl{display:inline-grid;place-content:center;width:16px;height:16px;border-radius:50%;background:#d3200c;box-shadow:0 0 0 1.500px #fff;color:#fff;font:400 11px/1 'Lilita One',sans-serif!important;margin:0 4px;vertical-align:1px}
