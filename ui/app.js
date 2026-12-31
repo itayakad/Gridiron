@@ -85,7 +85,7 @@ function draw(){
     const has=V.over||tossing?null:V.yourBall;$('youball').classList.toggle('on',has===true);$('rivalball').classList.toggle('on',has===false);
     if(tossing){$('down').textContent='Coin toss';$('drive').textContent='Winner gets the ball first'}
     const lately=V.seen[rivalSide(V)].map(x=>FORMS.def[x]?x:BAR[x]).join(', ');
-    $('look').innerHTML=V.over||tossing?'':V.yourBall?(huddled()?`<b class="d">Huddle</b>${lately?`They showed ${lately}`:'Pick a play'}`:`<b class="d">${PLAIN[V.rivalFormation]}</b>${V.rivalFormation}, ${where(lookOf(V).help)}`):`<b class="d">${V.rivalFormation} offense</b>${lately?`They ran ${lately}`.replace('They ran','Last calls:'):''}`;
+    $('look').innerHTML=V.over||tossing?'':V.yourBall?(huddled()?`<b class="d">Huddle</b>${lately?`They showed ${lately}`:'Pick a play'}`:`<b class="d">${V.rivalFormation}, ${where(lookOf(V).help)}</b>${PLAIN[V.rivalFormation]}`):`<b class="d">${V.rivalFormation} offense</b>${lately?`They ran ${lately}`.replace('They ran','Last calls:'):''}`;
   }
   $('help').hidden=V.over;
   drawTeams();drawBars();if(!started||tossing||V.over||busy)hideMarks();else if(V.step==='call')scoutThem();
