@@ -35,16 +35,16 @@ export async function teach({scene,say,act,played,onResult}){
 
   scene('stop');
   await say("Touchdown! I'm Marge, and I run your <b>defense</b>. Here, they line up first. <b>Heavy offense</b> means big blockers, so expect a run.",'#look');
-  await say("On defense, each card shows <b>the field in front of you</b>. <b>Green</b> is covered. <b>Red</b> is open.",play('three-deep'));
-  await say("The top row is <b>runs</b>. Below it are short, medium and long throws, with long nearest to you. No call covers everything.",play('three-deep'));
-  await act("You expect a run, so you want <b>green on top</b>. Tap <b>Three Deep</b>.",play('three-deep'));
-  await say("Now the real field is colored in. That red behind you is a risk, but we're <b>betting on a run</b>.",'#scene');
+  await say("On defense, each card shows <b>what the call covers</b>. <b>Green</b> is covered. <b>Red</b> is open.",play('three-deep'));
+  await say("The bottom row is <b>runs</b>. Above it are short, medium and long throws. No call covers everything.",play('three-deep'));
+  await act("You expect a run, so you want <b>green on the bottom</b>. Tap <b>Three Deep</b>.",play('three-deep'));
+  await say("Now the real field is colored in: runs up by the line, long throws back by you. That red is a risk, but we're <b>betting on a run</b>.",'#scene');
   await act("Good enough. Tap <b>Ready</b>.",'#snap');await played();
 
   scene('pick');
   await say("Stuffed! Now it's 2nd and 13, and they're in <b>Spread</b>, with lots of receivers. They need a big pass.",['#look','#down']);
   await say(`One more thing. A mask ${mask()} means a <b>disguise</b>: your safety shows one look, then moves at the snap. It can fool their quarterback, but he gets there late.`,play('sim-pressure'));
-  await act("No need for tricks here. You want <b>green at the bottom</b>, against the long throw. Tap <b>Cover 4</b>.",play('cover-4'));
+  await act("No need for tricks here. You want <b>green at the top</b>, against the long throw. Tap <b>Cover 4</b>.",play('cover-4'));
   await act("Tap <b>Ready</b>.",'#snap');await played();
 
   await say("Intercepted! That's the game: <b>pick, read, adjust</b>. I rigged this one, though. Real rivals study you, so mix up your calls.",null,'Finish');

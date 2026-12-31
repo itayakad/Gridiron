@@ -137,10 +137,10 @@ export const arrow=way=>`<svg class="arrow" viewBox="0 0 24 24" aria-hidden="tru
 // how far a throw goes: one dot short, two medium, three long
 export const dots=n=>`<span class="dots" aria-hidden="true">${[1,2,3].map(i=>`<u class="${i<=n?'on':''}"></u>`).join('')}</span>`;
 
-// The field as your defense sees it: runs at the line up top, long throws nearest to you. Rows run, short, medium, long.
+// How a defensive call holds each spot. On a card, runs are at the bottom and long throws at the top; on the field, each spot is shaded where it really is.
 // rows come in the offense's left to right, which is your right to left.
 const HOLD=v=>v>=2.5?'held':v<=-2.5?'open':'';
-export const coverage=rows=>`<span class="grid" aria-hidden="true">${rows.map(r=>[...r].reverse().map(v=>`<u class="${HOLD(v)}"></u>`).join('')).join('')}</span>`;
+export const coverage=rows=>`<span class="grid" aria-hidden="true">${[...rows].reverse().map(r=>[...r].reverse().map(v=>`<u class="${HOLD(v)}"></u>`).join('')).join('')}</span>`;
 export function shade(rows){
   const Yc=[231,258,288,324,372],w=y=>225*(y-80)/148,x=(y,i)=>(195-w(y)+2*w(y)*i/3).toFixed(1);
   return rows.map((r,j)=>[...r].reverse().map((v,i)=>{const c=HOLD(v),t=Yc[j]+1.5,b=Yc[j+1]-1.5;
