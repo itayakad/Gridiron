@@ -85,6 +85,13 @@ export function field(ball,line,first){
   if(first<100&&first>0&&at(first)>bottom)o+=pa(across(at(first),6),'#ffd23c');
   return{markup:o,stands:`translate(195 ${f1(base)}) scale(${f1(100*(near(back)/near(90))**.62)/100}) translate(-195 -104)`};
 }
+// home screen: your stars under the lights
+export function poster(){
+  const f=field(62,-60,200),star=(slot,x,y,k,d)=>`<g transform="translate(${x} ${y}) scale(${k})">${el(0,1,27,6,'#0b3b22','opacity=".5"')}<g class="idle" style="animation-delay:${d}s">${figure(slot,'you',false)}</g></g>`;
+  const beam=(x,to)=>pa(`M${x-9} 34H${x+9}L${to+80} 380H${to-80}Z`,'#fff','opacity=".09"')+rc(x-24,20,48,16,5,'#dfe9fb')+[-16,-5,6,17].map(i=>el(x+i,28,4.4,4.4,'#fffbe0')).join('');
+  return rc(-400,-400,1190,900,0,'#0f2a4a')+`<g transform="${f.stands}">${stands()}</g>`+f.markup+beam(40,130)+beam(350,260)
+    +star('LT',62,292,1.35,-.3)+star('EDGE1',328,292,1.35,-.9)+star('RB',112,330,1.75,-.6)+star('WR1',278,330,1.75,-1.2)+star('QB',195,372,2.35,0);
+}
 export function stands(){
   let seed=4;const rand=()=>(seed=(seed*16807)%2147483647)/2147483647;
   let o=pa('M-300 60Q195-28 690 60V96H-300Z','#1d4470'),fans=['','',''];

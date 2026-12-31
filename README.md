@@ -8,7 +8,7 @@ Turn-based football battles. Call a play from your nine favorites (or any of 24 
 - `src/teams.js` Rosters, plays and display names.
 - `src/match.js` The match as a state machine. Actions return a list of events (`CALL`, `GAIN`, `TURNOVER`, `SCORE`...) for a UI to play back. It draws nothing and never waits.
 - `ui/art.js` Toy league players, coaches and stadium, drawn as SVG. Player positions live here too.
-- `ui/app.js` Plays back match events, handles input.
+- `ui/app.js` The home screen and sheets, plays back match events, handles input.
 - `ui/style.css` Look and motion.
 - `test/` Rules checks, plus thousands of simulated games to catch balance drift.
 - `prototype/` The single-file pixel version. Reference only.
