@@ -4,6 +4,9 @@ import {OFF,DEF,FORMS,effective,coachOdds,PLAY_CLOCK,AUDIBLE_COST,flagRisk} from
 import {NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
 import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,rating,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,battles,coverage,numbers,lookOf,audible,canAudible,currentPlay,audibles,clockExpired,quarter,isOvertime,ASKS} from '../src/match.js';
 
+import {tutorialMatch,stage} from '../src/tutorial.js';
+import {teach} from './tutorial.js';
+
 const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const low=t=>NAME[t].toLowerCase(),last=n=>n.split(' ').pop();
 const ONE={RUN:'a run',SHORT:'a short pass',MIDDLE:'a middle pass',LONG:'a long pass',ZONE:'zone coverage',BLITZ:'a blitz',ZBLITZ:'a zone blitz',MAN:'man coverage'};
@@ -16,7 +19,7 @@ const place=m=>{const y=m.yourBall?m.yard:100-m.yard;return y===50?'50':y<50?`OW
 const saved=()=>{try{const b=JSON.parse(localStorage.getItem('gridiron-playbook'));if(['off','def'].every(k=>Array.isArray(b[k])&&b[k].every(id=>playById(id)?.side===k)))return b}catch{}return defaultBook()};
 const load=(k,d)=>{try{return{...d,...JSON.parse(localStorage.getItem(k))}}catch{return d}},store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const saveBook=()=>{try{localStorage.setItem('gridiron-playbook',JSON.stringify(M.book))}catch{}};
-let M=createMatch({book:saved(),...load('gridiron-coaches',{oc:75,dc:75})}),V=M,started=false,busy=false,run=0,hurry=null,autoTimer=0,clock=PLAY_CLOCK,held=false,tossing=false,picking=false,clash=null,lastPlay='';
+let M=createMatch({book:saved(),...load('gridiron-coaches',{oc:75,dc:75})}),V=M,started=false,busy=false,run=0,hurry=null,autoTimer=0,clock=PLAY_CLOCK,held=false,tossing=false,picking=false,clash=null,lastPlay='',lesson=null;
 
 $('svg').innerHTML='<rect x="-400" y="-400" width="1190" height="800" fill="#0f2a4a"/><g id="stands">'+Art.stands()+'</g><g id="turf"></g><g id="far"></g><g id="farbars"></g><g id="links"></g><g id="near"></g><g id="bars"></g><g id="marks"></g>';
 const onField=(sd,name)=>{const f=FORMS[sd][name];return SLOTS[sd].filter(s=>SUBS.includes(s)?s===f.in:s!==f.out)};
@@ -128,7 +131,7 @@ function boxScore(){
 }
 const energyLegs=l=>`<span class="legs">${l.map(x=>`<u style="--e:${Math.max(8,x.energy)}%;--c:${x.energy<35?'#ff5a3c':x.energy<65?'#ffd23c':'#8ff0ae'}"></u>`).join('')}</span>`;
 // --- play clock: runs only while you are deciding
-const ticking=()=>started&&!busy&&!held&&!V.over&&!V.auto[side(V)]&&!($('sheet').open&&!browsing)&&!document.hidden;
+const ticking=()=>started&&!lesson&&!busy&&!held&&!V.over&&!V.auto[side(V)]&&!($('sheet').open&&!browsing)&&!document.hidden;
 function drawClock(){
   const live=started&&!tossing&&!V.over&&!V.auto[side(V)],el=$('clock'),low=clock<=5;
   el.hidden=!live;el.textContent=Math.ceil(clock);el.style.setProperty('--p',clock/PLAY_CLOCK*100+'%');el.classList.toggle('low',low&&ticking());
@@ -188,6 +191,7 @@ const SHOW={
     clear('lunge');mark(e.youWon?'rival':'you',e.youWon?theirs:mine,'down');drawBall(e.yard);
     const n=e.yards,text=e.incomplete?'Incomplete':n>0?`${n} yard${n>1?'s':''}`:n===0?'No gain':`Loss of ${-n}`;
     outcome(`${e.youWon?'You win':'They win'}: ${text.toLowerCase()}`,e.youWon);
+    if(lesson?.result){const f=lesson.result;lesson.result=null;await f()}
     const key=clash&&[...clash.legs].sort((a,b)=>e.youWon?b.edge-a.edge:a.edge-b.edge)[0];
     if(key){const w=e.youWon?key.you:key.them,l=e.youWon?key.them:key.you,by=e.youWon?key.edge:-key.edge;lastPlay=`${clash.play}: ${text.toLowerCase()}. ${by>0?`${last(w.name)} beat ${last(l.name)}.`:`${last(w.name)} won it against the odds.`}`}
     pop(e.incomplete?'Incomplete':n>0?`+${n}`:n===0?'No gain':`${n}`,e.youWon?'good':'bad');
@@ -212,6 +216,7 @@ async function play(act){
   busy=true;picking=false;drawTeams();drawMain();drawBar();drawClock();
   for(const e of events){await SHOW[e.type](e);if(id!==run)return}
   V=M;busy=false;clash=null;clock=PLAY_CLOCK;if(V.over){keep();record();drawMain();drawBar();drawClock();return}
+  if(lesson){lesson.played?.();return}
   settle();draw();ready();
 }
 // Picking a play commits you. The other side lines up, and only then do you see the battles.
@@ -246,7 +251,7 @@ function changeIt(id){
 function speak(){const a=M.advice;say(a.because?`${last(a.because.you.name)} can win against ${last(a.because.them.name)}. Try ${a.name}.`:`Expect ${ONE[a.expects]}. Try ${a.name}.`,true)}
 // Phones close apps in the background, so the match is saved after every decision.
 const SAVE='gridiron-match';
-const keep=()=>{try{M.over?localStorage.removeItem(SAVE):localStorage.setItem(SAVE,JSON.stringify(M))}catch{}};
+const keep=()=>{if(lesson)return;try{M.over?localStorage.removeItem(SAVE):localStorage.setItem(SAVE,JSON.stringify(M))}catch{}};
 const kept=()=>{try{const m=JSON.parse(localStorage.getItem(SAVE));return m?.version===M.version&&!m.over?m:null}catch{return null}};
 // your turn, or the coordinator's
 function ready(){
@@ -284,7 +289,7 @@ async function kickOff(first){
 // --- guide
 function guide(){
   browsing=false;const inGame=started&&!M.over;
-  $('sheet').innerHTML=`${inGame?`<h2>Paused</h2><div class="pause"><button class="d" data-close>Keep playing</button><button class="d" data-home>Save and go home</button></div>`:''}<h2>${inGame?'How to win':'How to play'}</h2>
+  $('sheet').innerHTML=`${inGame?`<h2>Paused</h2><div class="pause"><button class="d" data-close>Keep playing</button><button class="d" data-home>Save and go home</button></div>`:''}<h2>${inGame?'How to win':'How to play'}</h2>${inGame?'':'<button class="lesson d" data-lesson>Play the tutorial</button>'}
   <p><b>1. Huddle.</b> Pick a play before you see how they'll line up. Go on your best players, their soft spots, the down and what they've been showing you. Green ratings are in your favor.</p>
   <p><b>2. They line up.</b> Your play brings on its players, and the defense answers once. Now you see your three battles: each of your players against the man across from him.</p>
   <p><b>3. Snap or audible.</b> Like the battles? Snap it. If not, audible once to another favorite the same players can run.</p>
@@ -360,11 +365,55 @@ $('sheet').onclick=e=>{const c=e.target.closest('[data-coach]');
   if(c){const y=$('sheet').scrollTop;M[c.dataset.coach==='off'?'oc':'dc']=+c.dataset.v;store('gridiron-coaches',{oc:M.oc,dc:M.dc});teamSheet();$('sheet').scrollTop=y}
   else if(e.target.closest('[data-squad]')){teamSheet(e.target.closest('[data-squad]').dataset.squad);$('sheet').scrollTop=0}
   else if(e.target.closest('[data-home]'))goHome();
+  else if(e.target.closest('[data-lesson]'))startLesson();
   else if(e.target.closest('[data-star]'))star(e.target.closest('[data-star]').dataset.star);
   else if(e.target.closest('[data-shelf]'))playbook(e.target.closest('[data-shelf]').dataset.shelf);
   else if(e.target.closest('[data-pick]'))callIt(e.target.closest('[data-pick]').dataset.pick);
   else if(e.target.closest('[data-close]')||e.target===$('sheet'))closeSheet()};
 $('sheet').addEventListener('close',()=>{browsing=false});
+
+// --- tutorial: a real match with fixed results. The coach points at things and only they can be tapped.
+const LEARNED='gridiron-learned';
+const learned=()=>{try{return!!(localStorage.getItem(LEARNED)||localStorage.getItem('gridiron-record')||localStorage.getItem(SAVE))}catch{return true}};
+function startLesson(){
+  closeSheet();clearTimeout(autoTimer);const me=lesson={},id=++run;hurry?.();
+  M=tutorialMatch();V=M;started=true;busy=false;held=false;tossing=false;picking=false;clash=null;lastPlay='';clock=PLAY_CLOCK;stamp='';
+  $('pop').className='d';$('coin').className='off';enter();settle();draw();say('');
+  const live=()=>lesson===me;
+  const show=(text,at,button)=>{
+    me.at=at;$('tip').innerHTML=`${Art.coach(side(M))}<p>${text}</p><div>${button==='Finish'?'':'<button data-skip>Skip tutorial</button>'}${button?`<button class="d" data-next>${button}</button>`:''}</div>`;
+    $('tip').hidden=false;aim();
+  };
+  const wait=set=>new Promise(r=>set(v=>{if(live())r(v)}));
+  teach({
+    scene(name){stage(M,name);V=M;settle();draw();say('')},
+    say:(text,at,button='Next')=>wait(done=>{me.tap=null;show(text,at,button);me.next=done}),
+    act:(text,at)=>wait(done=>{show(text,at);me.next=null;me.tap={at,done}}),
+    played:()=>wait(done=>{me.played=done}),
+    onResult(f){me.result=f}
+  }).then(()=>{if(live())goHome()});
+}
+// Put the spotlight on the target and the coach where he doesn't cover it.
+function aim(){
+  if(!lesson||$('tip').hidden)return;
+  const els=[lesson.at].flat().filter(Boolean).map(q=>document.querySelector(q)).filter(Boolean),r=els.map(e=>e.getBoundingClientRect()),tip=$('tip'),spot=$('spot'),h=innerHeight;
+  if(!r.length){spot.style.cssText='left:50%;top:50%;width:0;height:0';tip.style.top=`${(h-tip.offsetHeight)/2}px`;return}
+  const l=Math.max(4,Math.min(...r.map(x=>x.left))-6),t=Math.max(4,Math.min(...r.map(x=>x.top))-6),R=Math.min(innerWidth-4,Math.max(...r.map(x=>x.right))+6),b=Math.min(h-4,Math.max(...r.map(x=>x.bottom))+6);
+  spot.style.cssText=`left:${l}px;top:${t}px;width:${R-l}px;height:${b-t}px`;
+  const under=h-b>=tip.offsetHeight+16;tip.style.top=`${under?b+10:Math.max(8,t-tip.offsetHeight-10)}px`;
+}
+addEventListener('resize',aim);
+document.addEventListener('click',e=>{
+  if(!lesson)return;const hide=()=>{$('tip').hidden=true;$('spot').style.cssText='display:none'},stop=()=>{e.stopPropagation();e.preventDefault()};
+  if(e.target.closest('[data-skip]')){stop();return goHome()}
+  if(e.target.closest('[data-next]')){stop();const f=lesson.next;lesson.next=null;hide();return f?.()}
+  const t=lesson.tap;if(t&&e.target.closest(t.at)){lesson.tap=null;hide();return setTimeout(()=>t.done())}
+  if($('game').contains(e.target)||e.target.closest('#tip'))stop();
+},true);
+function endLesson(){
+  lesson=null;$('tip').hidden=true;$('spot').style.cssText='display:none';store(LEARNED,1);
+  M=createMatch({book:saved(),...load('gridiron-coaches',{oc:75,dc:75})});V=M;stamp='';
+}
 
 // --- home
 function record(){
@@ -375,7 +424,7 @@ let paused=null;
 function goHome(){
   // stop whatever is playing; the match itself is already resolved and saved
   ++run;clearTimeout(autoTimer);hurry?.();closeSheet();
-  if(started&&!tossing){if(M.over){if(busy){keep();record()}}else if(!busy)keep()}
+  if(lesson)endLesson();else if(started&&!tossing){if(M.over){if(busy){keep();record()}}else if(!busy)keep()}
   started=false;busy=false;picking=false;clash=null;lastPlay='';tossing=false;$('coin').className='off';settle();$('game').hidden=true;$('home').hidden=false;
   paused=kept();const r=load('gridiron-record',{w:0,l:0,streak:0,last:null}),n=Math.abs(r.streak);
   $('record').innerHTML=r.w+r.l?`<div><b class="d">${r.w}-${r.l}</b>Record</div><div><b class="d">${n}</b>${r.streak>0?'Win streak':'Losing streak'}</div><div><b class="d">${r.last[0]}-${r.last[1]}</b>Last game, ${r.last[0]>r.last[1]?'won':'lost'}</div>`:'<p>Read the rival. Call the play. Win the snap.</p>';
@@ -386,7 +435,7 @@ function resume(){
   const team={oc:M.oc,dc:M.dc};M=paused;Object.assign(M,team);M.book=saved();V=M;enter();started=true;held=!M.auto[side(M)];clock=PLAY_CLOCK;stamp='';draw();ready();
 }
 $('posterart').innerHTML=Art.poster();
-$('play').onclick=()=>paused?resume():(enter(),start());
+$('play').onclick=()=>paused?resume():learned()?(enter(),start()):startLesson();
 $('fresh').onclick=()=>{try{localStorage.removeItem(SAVE)}catch{}enter();start()};
 $('goteam').onclick=()=>teamSheet();$('gobook').onclick=()=>playbook();$('gohelp').onclick=guide;
 goHome();

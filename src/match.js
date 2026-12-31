@@ -142,9 +142,9 @@ export function lineUp(M,id){
   const play=playById(id);
   if(M.over||M.step!=='call'||play?.side!==side(M))return[];
   M.play=id;M.formation=play.formation;M.step='set';M.advice=null;
-  if(M.yourBall){show(M,pickWeighted(defenseWeights(M,play.formation)));return[{type:'SET',formation:M.formation,rivalFormation:M.rivalFormation}]}
+  if(M.yourBall){show(M,M.rig?.look??pickWeighted(defenseWeights(M,play.formation)));return[{type:'SET',formation:M.formation,rivalFormation:M.rivalFormation}]}
   // their quarterback sees your look too, and may get out of a bad play
-  const w=offenseWeights(M,play),top=Math.max(...Object.values(w)),bad=w[M.look]<top*.5,theirAudible=bad&&Math.random()<THEIR_AUDIBLE;
+  const w=offenseWeights(M,play),top=Math.max(...Object.values(w)),bad=w[M.look]<top*.5,theirAudible=!M.rig&&bad&&Math.random()<THEIR_AUDIBLE;
   if(theirAudible){delete w[M.look];M.look=pickWeighted(w)}
   return[{type:'SET',formation:M.formation,rivalFormation:M.rivalFormation,theirAudible}];
 }
@@ -156,9 +156,9 @@ export const audibles=M=>plays(M).filter(p=>p.formation===M.formation&&p.id!==M.
 export function audible(M,id,left=PLAY_CLOCK){
   const play=playById(id);
   if(!canAudible(M)||play?.side!==side(M)||!audibles(M).includes(play))return[];
-  M.play=id;M.audibled=true;M.rushed=flagRisk(left);let shifted=false;
+  M.play=id;M.audibled=true;M.rushed=M.rig?0:flagRisk(left);let shifted=false;
   if(left<=0&&M.yourBall)return clockExpired(M);
-  if(M.yourBall&&Math.random()<SHIFT){
+  if(M.yourBall&&!M.rig&&Math.random()<SHIFT){
     const was=playById(M.look),w=defenseWeights(M,M.formation);for(const d in w)if(playById(d).formation!==was.formation)delete w[d];
     M.look=pickWeighted(w);shifted=playById(M.look).help!==was.help;
   }
@@ -182,7 +182,7 @@ export function snapBall(M){
   if(Math.random()<M.rushed)return flag(M);
   const off=M.yourBall,u=unit(M),r=rivalUnit(M);
   const rp=playById(M.look),offPlay=off?play:rp,defPlay=off?rp:play;
-  const form=off?M.formation:M.rivalFormation,e=margin(off?u:r,off?r:u,offPlay,form,defPlay),res=snap(winProb(e,offPlay.type),offPlay.type);
+  const form=off?M.formation:M.rivalFormation,e=margin(off?u:r,off?r:u,offPlay,form,defPlay),p=winProb(e,offPlay.type),res=M.rig?rigged(p,M.rig.result):snap(p,offPlay.type);
   const legs=battles(M,offPlay,defPlay),edge=off?e:-e,mine=legs.map(l=>l.you.slot),theirs=legs.map(l=>l.them.slot);
   M.tape[side(M)]=[...M.tape[side(M)],M.play].slice(-6);
   M.seen[rivalSide(M)]=[...M.seen[rivalSide(M)],off?rp.formation:rp.type].slice(-3);
@@ -191,10 +191,12 @@ export function snapBall(M){
     formations:[M.formation,M.rivalFormation],legs,edge,numbers:offPlay.type==='RUN'?numbers(form,defPlay):null,
     // your chance to win the snap, and where it landed: below the chance, you won
     chance:off?res.p:1-res.p,roll:off?res.roll:1-res.roll,won:res.won===off}];
-  const at=(un,slots)=>leader(un,{key:slots}),you=off?carrier(u,play):at(u,mine),them=off?at(r,theirs):carrier(r,rp);
+  const at=(un,slots)=>leader(un,{key:res.turnover==='INT'?slots.filter(k=>/^(CB|S|LB)/.test(k)):slots}),you=off?carrier(u,play):at(u,mine),them=off?at(r,theirs):carrier(r,rp);
   tire(M,mine,theirs,res.won===off);
   return resolve(M,ev,res,off?you:them,off?them:you);
 }
+// The tutorial decides its own results. The chance is real; only where the ball lands is fixed.
+const rigged=(p,r)=>({p,roll:r.won?p*.55:p+(1-p)*.5,turnover:null,inc:false,pick6:false,...r});
 // Rushed to the line and someone moved. Five yards, same down.
 function flag(M){
   const off=M.yourBall,yards=off?Math.min(5,M.yard-1):Math.min(5,Math.floor((100-M.yard)/2));

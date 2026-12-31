@@ -150,3 +150,18 @@ test('balance',()=>{
   console.log(`won toss ${pc(rate({first:true},best,250))} | lost toss ${pc(rate({first:false},best,250))}`);
   assert.ok(a[0]<a[2]&&s<b-.2&&r<b-.3&&z>r+.1);
 });
+test('the tutorial is fair to look at: every lesson shows what the coach says, and ends as planned',async()=>{
+  const {tutorialMatch,stage}=await import('../src/tutorial.js'),avg=M=>battles(M).reduce((a,l)=>a+l.edge,0)/3;
+  for(let i=0;i<30;i++){
+    const M=tutorialMatch();assert.ok(player(M.teams.r.def,'DT1').ovr===73&&player(M.teams.u.off,'LG').ovr===90);
+    lineUp(M,'inside-zone');assert.equal(M.rivalFormation,'Nickel');assert.ok(battles(M).every(l=>l.edge>=3),'all green');
+    let e=snapBall(M);assert.ok(e[0].won&&e[0].roll<e[0].chance&&e[0].chance>.6);assert.deepEqual([M.yard,M.down,M.dist],[48,2,2]);
+    stage(M,'double');lineUp(M,'slants');assert.ok(battles(M).find(l=>l.you.slot==='WR1').edge<=-3,'Rollins is red');
+    assert.ok(audible(M,'pa-crossers',20).length);assert.ok(battles(M).find(l=>l.you.slot==='WR4').edge>=3,'Vale is green');
+    e=snapBall(M);assert.ok(e[0].chance>.45);assert.equal(M.yard,75);assert.equal(M.down,1);
+    stage(M,'trap');lineUp(M,'pa-boot');assert.equal(M.rivalFormation,'Stacked');assert.ok(avg(M)>3);
+    e=snapBall(M);assert.ok(e[0].chance>.5);assert.equal(M.you,7);assert.equal(M.yourBall,false);
+    stage(M,'stop');lineUp(M,'three-deep');e=snapBall(M);assert.ok(e[0].won&&e[0].chance>.5&&e[0].rivalType==='RUN');assert.deepEqual([M.yard,M.down,M.dist],[32,2,13]);
+    stage(M,'pick');lineUp(M,'cover-4');e=snapBall(M);assert.ok(e[0].chance>.5);assert.equal(e[1].kind,'INT');assert.ok(M.yourBall);
+  }
+});

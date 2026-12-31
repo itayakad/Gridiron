@@ -1,0 +1,43 @@
+// The coach's walkthrough. say() waits for Next, act() waits for you to tap the highlighted thing.
+export async function teach({scene,say,act,played,onResult}){
+  const them=s=>`.p.rival[data-s=${s}]`,you=s=>`.p.you[data-s=${s}]`,play=id=>`#main [data-play=${id}]`;
+
+  await say("Welcome, coach! I'm Ray, your offensive coordinator. Let's run a drive together.");
+  await say("Every snap starts in the <b>huddle</b>. The numbers are player ratings. <b>Green</b> is good for you. <b>Red</b> is bad.",'#scene');
+  await say("Look here. Their tackle is only a 73, and he lines up across from Pratt, your 90 guard. Let's run right at him.",[them('DT1'),you('LG')]);
+  await act("Tap <b>Inside Zone</b>. It's a run behind Pratt.",play('inside-zone'));
+  await say("Now they line up, and this tells you how. <b>Tough to pass on</b> means they brought in an extra pass defender, so there's less muscle to stop a run.",'#look');
+  await say("These are your <b>three battles</b>: your player on the left, his man on the right. Win these and you'll probably win the snap.",'.legs3');
+  onResult(async()=>{
+    await say("This is the call they were hiding. You never see it until the snap.",'.yours');
+    await say("And this is your chance to win the snap. The ball landed in the <b>blue</b>, so you won it.",'.odds');
+  });
+  await act("All green. <b>Snap it!</b>",'#snap');await played();
+
+  scene('double');
+  await act("8 yards! Now let's throw to Rollins, your best receiver. Tap <b>Slants</b>.",play('slants'));
+  await say("Uh oh. <b>Doubling Rollins</b> means their safety slid over to help cover him.",['#look',them('S1')]);
+  await say("Now that battle is red. But when they double one side, the <b>other side is open</b>. That's where Vale is.",[you('WR1'),them('CB1'),you('WR4')]);
+  await act("You can change the play once before the snap. Tap <b>Audible</b>.",'#audible');
+  await act("<b>PA Crossers</b> goes to Vale. An audible keeps the same players on the field.",play('pa-crossers'));
+  await say("That took <b>5 seconds</b> off the play clock. Do it too late and you risk a flag.",'#clock');
+  await act("Much better. <b>Snap it!</b>",'#snap');await played();
+
+  scene('trap');
+  await act("27 yards! Now, a trap. <b>Heavy</b> brings on your big blockers, so they'll expect a run. Tap <b>PA Boot</b>, a pass from Heavy.",play('pa-boot'));
+  await say("They took the bait! <b>Tough to run on</b>, and their safety came <b>up front</b>. That leaves the pass open.",'#look');
+  await act("<b>Snap it!</b>",'#snap');await played();
+
+  scene('stop');
+  await say("Touchdown! I'm Marge, and I run your <b>defense</b>. Here, they line up first. <b>Heavy offense</b> means big blockers, so expect a run.",'#look');
+  await act("Tap <b>Three Deep</b>. The word <b>front</b> means your safety comes up to help stop the run.",play('three-deep'));
+  await say("You can't see their play, so this shows everyone who can hurt you. The last row is their runner, and we've got him. Their receivers look better, but we're <b>betting on a run</b>.",'.legs3');
+  await act("Good enough. Tap <b>Ready</b>.",'#snap');await played();
+
+  scene('pick');
+  await say("Stuffed! Now it's 2nd and 13, and they're in <b>Spread</b>, with lots of receivers. They need a big pass.",['#look','#down']);
+  await act("Tap <b>Cover 4</b>. The word <b>deep</b> keeps your safety back to guard against it.",play('cover-4'));
+  await act("Tap <b>Ready</b>.",'#snap');await played();
+
+  await say("Intercepted! That's the game: <b>pick, read, adjust</b>. I rigged this one, though. Real rivals study you, so mix up your calls.",null,'Finish');
+}

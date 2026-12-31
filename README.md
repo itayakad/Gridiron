@@ -9,6 +9,7 @@ Turn-based football. Every play is three one-on-one battles: your players agains
 - `src/match.js` The match as a state machine. Actions return a list of events (`CALL`, `GAIN`, `TURNOVER`, `SCORE`...) for a UI to play back. It draws nothing and never waits.
 - `ui/art.js` Toy league players, coaches and stadium, drawn as SVG. Player positions live here too.
 - `ui/app.js` The home screen and sheets, plays back match events, handles input.
+- `src/tutorial.js`, `ui/tutorial.js` The rigged first drive: fixed scenes and results, and the coach's walkthrough. Runs on first play, and from How to play.
 - `ui/style.css` Look and motion.
 - `test/` Rules checks, plus thousands of simulated games to catch balance drift and check that what you can see matters more than what you can't.
 - `prototype/` The single-file pixel version. Reference only.

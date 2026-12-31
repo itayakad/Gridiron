@@ -1,7 +1,7 @@
 // Makes the game installable and playable offline.
 // Online it always asks for the newest files, so a push to main shows up on the next launch. Offline it uses the last copy.
 const CACHE='gridiron-v1';
-const FILES=['./','manifest.webmanifest','ui/style.css','ui/app.js','ui/art.js','src/rules.js','src/teams.js','src/match.js',
+const FILES=['./','manifest.webmanifest','ui/style.css','ui/app.js','ui/art.js','src/rules.js','src/teams.js','src/match.js','src/tutorial.js','ui/tutorial.js',
   'fonts/lilita-one.woff2','fonts/nunito.woff2','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('gridiron-')&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
