@@ -27,17 +27,17 @@ export const kickOdds=d=>d<=25?.96:d<=35?.9:d<=42?.82:d<=48?.7:d<=53?.55:d<=58?.
 // Formations. bulk: +1 big bodies, -1 speed. swap: which starter leaves and who replaces him.
 export const FORMS={off:{Heavy:{bulk:1,out:'WR',in:'TE2',tip:'Run +'},Base:{bulk:0,tip:'Balanced'},Spread:{bulk:-1,out:'TE',in:'WR2',tip:'Pass +'}},
              def:{Stacked:{bulk:1,out:'CB2',in:'DT2',tip:'Stops run'},Base:{bulk:0,tip:'Balanced'},Nickel:{bulk:-1,out:'WLB',in:'NCB',tip:'Stops pass'}}};
-export const MISFIT=5; // a big body in a speed role (TE2 at WR, DT2 at CB) plays this many points worse
 // Bigger than the other side: runs gain, short and long passes suffer. Middle passes do not care.
 export const fit=(t,ob,db)=>1+(t==='RUN'?.2:t==='MIDDLE'?0:-.1)*(ob-db);
 // Same curve as the repo's hcPickWeights, now applied to the OC / DC.
 export function coachOdds(ovr){const c=(x,a,b)=>Math.max(a,Math.min(b,x)),best=c(.2+(ovr-50)*.012,.2,.8),worst=c(.3-(ovr-50)*.005,.05,.3);return{best,worst,mid:1-best-worst}}
-export function pickForm(side,style,sit,seen){ // rival formation, set before you choose yours
+// Rival formation odds. On defense they react to the formation you just showed (foe: your bulk).
+export function formWeights(side,style,sit,foe=0){
   const w=side==='off'?{Heavy:style==='RUN'?3:1,Base:1.5,Spread:style==='LONG'||style==='SHORT'?3:1}:{Stacked:1,Base:1.5,Nickel:1};
   const[big,,small]=Object.keys(FORMS[side]);
   if(sit.dist<=3)w[big]*=2;if(sit.dist>=8&&sit.down>=2)w[small]*=2;
-  if(side==='def'){if(seen===1)w[big]*=2.5;if(seen===-1)w[small]*=2.5}
-  return pickWeighted(w);
+  if(side==='def'){if(foe===1)w[big]*=2.5;if(foe===-1)w[small]*=2.5}
+  return w;
 }
 // Rival play call: leans on its style, reads the situation and formations, counters what you repeat.
 export function callWeights(star,side,sit,recent,own=0,foe=0){
@@ -61,3 +61,15 @@ export function callWeights(star,side,sit,recent,own=0,foe=0){
   return w;
 }
 export function pickWeighted(w){let r=Math.random()*Object.values(w).reduce((a,b)=>a+b);for(const k in w)if((r-=w[k])<=0)return k;return Object.keys(w)[0]}
+
+// Stamina. Tired players play below their rating; the QB tires at half speed because most passes need him.
+export const TIRED=.3,COST=20,HIT=8,REST=3,BREATHER=14;
+export const effective=p=>p.ovr-(100-p.energy)*TIRED;
+export const drain=(p,n)=>{p.energy=Math.max(0,p.energy-(p.slot==='QB'?n/2:n))};
+export const rest=(p,n)=>{p.energy=Math.min(100,p.energy+n)};
+// Trick plays ignore the matchup: huge upside, real risk.
+export function trick(offense){
+  const r=Math.random();
+  if(offense)return r<.45?{yards:rnd(28,70)}:r<.72?{yards:0,inc:true}:r<.86?{yards:rnd(-10,-5)}:{yards:0,turnover:'INT'};
+  return r<.22?{yards:0,turnover:'FUMBLE'}:r<.6?{yards:rnd(-12,-6)}:r<.75?{yards:0,inc:true}:{yards:rnd(12,34)};
+}

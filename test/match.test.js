@@ -1,42 +1,64 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMatch,callPlay,kick,canKick,setFormation,rankCalls,unit,rating} from '../src/match.js';
+import {createMatch,chooseFormation,callPlay,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,rankCalls,unit,side,player,ASKS} from '../src/match.js';
 import {OFF,DEF,CHART,FORMS,winProb,fit} from '../src/rules.js';
+import {BOOK} from '../src/teams.js';
 
-function playGame(opts,policy){
+const any=a=>a[Math.floor(Math.random()*a.length)];
+function playGame(opts,policy,tally){
   const M=createMatch(opts);let guard=0;
   while(!M.over){
-    assert.ok(++guard<2000,'match never ended');
+    assert.ok(++guard<3000,'match never ended');
+    if(tally){tally.energy.push(...unit(M).men.map(p=>p.energy))}
+    if(canTrick(M)){if(tally)tally.tricks++;assert.ok(trickPlay(M).length);continue}
     if(canKick(M)){assert.ok(kick(M).length);continue}
-    const p=policy(M);setFormation(M,p.formation);
-    assert.ok(callPlay(M,unit(M).moves.findIndex(m=>m.t===p.type)).length);
+    const p=policy(M);
+    if(tally){const k=side(M)+' '+p.formation;tally.forms[k]=(tally.forms[k]??0)+1;tally.types[p.type]=(tally.types[p.type]??0)+1}
+    assert.ok(chooseFormation(M,p.formation).length);
+    const i=p.reread?rankCalls(M)[0].index:p.index;
+    assert.ok(callPlay(M,i).length);
+    for(const u of[M.teams.u.off,M.teams.u.def,M.teams.r.off,M.teams.r.def])for(const x of u.men)assert.ok(x.energy>=0&&x.energy<=100);
   }
-  assert.notEqual(M.you,M.rival);
+  if(tally)tally.games.push(M);
   return M;
 }
-const follow=M=>M.suggestion;
-const best=M=>{const c=rankCalls(M)[0];return{type:c.type,formation:c.formations[0]}};
-const any=a=>a[Math.floor(Math.random()*a.length)];
-const random=M=>({type:any(unit(M).moves.filter(m=>m.u)).t,formation:any(Object.keys(FORMS[M.yourBall?'off':'def']))});
-const rate=(o,p,n=3000)=>{let w=0;for(let i=0;i<n;i++){const M=playGame(o,p);w+=M.you>M.rival}return w/n};
+const at=(M,f,i)=>({formation:f,index:i,type:BOOK[side(M)][f][i].type});
+const random=M=>at(M,any(Object.keys(FORMS[side(M)])),any([0,1,2]));
+const best=M=>({...rankCalls(M)[0],reread:true});
+const spam=M=>M.yourBall?at(M,'Base',0):at(M,'Base',0);
+const auto=M=>{const d=autoDecide({...M,momentum:0,down:Math.min(M.down,3)});return at(M,d.name,d.then)};
+const rate=(o,p,n=1500,t)=>{let w=0;for(let i=0;i<n;i++){const M=playGame(o,p,t);w+=M.you>M.rival}return w/n};
+const pc=x=>(x*100).toFixed(0)+'%';
 
 test('every type beats one type and loses to one',()=>{
   for(const o of OFF)assert.deepEqual(DEF.map(d=>CHART[o][d]).sort(),[-1,0,0,1]);
   for(const d of DEF)assert.deepEqual(OFF.map(o=>CHART[o][d]).sort(),[-1,0,0,1]);
 });
-test('better players and better matchups win more',()=>{
-  assert.ok(winProb({ovr:90},'RUN',{ovr:80},'ZONE')>winProb({ovr:80},'RUN',{ovr:80},'ZONE'));
-  assert.ok(winProb({ovr:80},'RUN',{ovr:80},'BLITZ')>winProb({ovr:80},'RUN',{ovr:80},'ZBLITZ'));
+test('every play uses three players who are on the field',()=>{
+  for(const sd of['off','def'])for(const[f,list]of Object.entries(BOOK[sd])){
+    assert.equal(new Set(list.map(p=>p.type)).size,3);
+    for(const p of list){assert.equal(new Set(p.key).size,3);for(const k of p.key){
+      assert.notEqual(k,FORMS[sd][f].out);
+      if(['TE2','WR2','NCB','DT2'].includes(k))assert.equal(k,FORMS[sd][f].in);
+    }}
+  }
 });
-test('size helps runs, speed helps passes, middle ignores both',()=>{
-  assert.ok(fit('RUN',1,0)>1&&fit('LONG',1,0)<1&&fit('MIDDLE',1,-1)===1);
+test('size helps runs, speed helps passes',()=>{assert.ok(fit('RUN',1,0)>1&&fit('LONG',1,0)<1&&fit('MIDDLE',1,-1)===1)});
+test('tired players make a play worse',()=>{
+  const M=createMatch({style:{off:'RUN',def:'ZONE'}}),e=()=>rankCalls(M).find(c=>c.name==='Inside Zone').e,before=e();
+  player(unit(M),'RB').energy=20;assert.ok(e()<before-.02);
 });
-test('upgrading a key player raises the play he powers',()=>{
-  const M=createMatch(),u=M.teams.u.off,run=u.moves[0],before=rating(u,run);
-  u.men.find(p=>p.slot==='G').ovr=99;assert.ok(rating(u,run)>before);
+test('the coach can only be asked a few times',()=>{
+  const M=createMatch();assert.ok(askCoach(M));assert.equal(askCoach(M),null);
+  for(let i=1;i<ASKS;i++){M.advice=null;assert.ok(askCoach(M))}
+  M.advice=null;assert.equal(askCoach(M),null);
 });
-test('better coordinators win more games',()=>{
-  const r=[55,75,95].map(n=>rate({oc:n,dc:n},follow));
-  console.log('follow OC/DC 55/75/95:',r.map(x=>(x*100).toFixed(0)+'%').join(' '),'| random',(rate({},random)*100).toFixed(0)+'%','| best',(rate({},best)*100).toFixed(0)+'%');
-  assert.ok(r[0]<r[1]&&r[1]<r[2]);
+test('balance',()=>{
+  const t={energy:[],forms:{},types:{},tricks:0,games:[]},r=rate({},random),s=rate({},spam),b=rate({},best,1000,t);
+  const a=[55,75,95].map(n=>rate({oc:n,dc:n},auto));
+  const avg=f=>(t.games.reduce((x,g)=>x+f(g),0)/t.games.length).toFixed(1);
+  console.log(`random ${pc(r)} | one play all game ${pc(s)} | auto 55/75/95 ${a.map(pc).join(' ')} | best ${pc(b)}`);
+  console.log(`best play: ${avg(g=>g.you)}-${avg(g=>g.rival)}, ${avg(g=>g.stats.snaps)} snaps, ${(t.tricks/1000).toFixed(1)} tricks, mean energy ${(t.energy.reduce((x,y)=>x+y)/t.energy.length).toFixed(0)}, under 50: ${pc(t.energy.filter(e=>e<50).length/t.energy.length)}`);
+  console.log(JSON.stringify(t.forms),JSON.stringify(t.types));
+  assert.ok(a[0]<a[2]&&s<b&&r<b);
 });

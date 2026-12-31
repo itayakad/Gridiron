@@ -1,14 +1,16 @@
 // The whole match as a state machine. Nothing here draws or waits:
 // every action changes the match and returns a list of events for the UI to play back.
-import {OFF,DEF,CHART,FORMS,MISFIT,rnd,snap,winProb,fit,kickOdds,coachOdds,pickForm,pickWeighted,callWeights} from './rules.js';
-import {createTeams} from './teams.js';
+// A snap has two steps: chooseFormation, then callPlay.
+import {OFF,DEF,CHART,FORMS,rnd,snap,winProb,fit,kickOdds,coachOdds,formWeights,pickWeighted,callWeights,effective,drain,rest,trick,COST,HIT,REST,BREATHER} from './rules.js';
+import {createTeams,BOOK} from './teams.js';
 
 export const REGULATION=6; // possessions, three each
+export const ASKS=3;       // coach calls per game
 
-export function createMatch({oc=75,dc=75,teams=createTeams(),style}={}){
-  const M={version:1,teams,oc,dc,style:style??{off:OFF[rnd(0,3)],def:DEF[rnd(0,3)]},
+export function createMatch({oc=75,dc=75,teams=createTeams(),style,auto={off:false,def:false}}={}){
+  const M={version:2,teams,oc,dc,auto:{...auto},style:style??{off:OFF[rnd(0,3)],def:DEF[rnd(0,3)]},
     you:0,rival:0,possession:0,yourBall:true,yard:35,down:1,dist:10,
-    formation:'Base',rivalFormation:'Base',lastBulk:0,recent:[],suggestion:null,over:false,
+    step:'formation',formation:'Base',rivalFormation:'Base',recent:[],asks:ASKS,advice:null,momentum:0,over:false,
     stats:{snaps:0,yards:0,superEffective:0}};
   readyUp(M);
   return M;
@@ -20,87 +22,126 @@ export const rivalSide=M=>M.yourBall?'def':'off';
 export const unit=M=>M.teams.u[side(M)];
 export const rivalUnit=M=>M.teams.r[rivalSide(M)];
 export const player=(u,slot)=>u.men.find(p=>p.slot===slot);
-const mine=M=>FORMS[side(M)][M.formation],theirs=M=>FORMS[rivalSide(M)][M.rivalFormation];
-// a substitute takes over the role of the man he replaced
-export const keySlots=(move,f)=>move.key.map(k=>k===f.out?f.in:k);
-export const rating=(u,move,f={})=>Math.round(move.key.reduce((a,k)=>a+(k===f.out?player(u,f.in).ovr-(f.bulk>0?MISFIT:0):player(u,k).ovr),0)/3);
-const leader=(u,slots)=>slots.map(k=>player(u,k)).sort((a,b)=>b.ovr-a.ovr)[0];
+export const plays=(M,f=M.formation)=>BOOK[side(M)][f];
+export const rating=(u,play)=>Math.round(play.key.reduce((a,k)=>a+player(u,k).ovr,0)/3);
+const power=(u,play)=>play.key.reduce((a,k)=>a+effective(player(u,k)),0)/3;
+const leader=(u,play)=>play.key.map(k=>player(u,k)).sort((a,b)=>effective(b)-effective(a))[0];
+const bulk=(sd,f)=>FORMS[sd][f].bulk;
 export const beats=(M,type)=>M.yourBall?DEF.find(d=>CHART[type][d]===1):OFF.find(o=>CHART[o][type]===-1);
-export const canKick=M=>!M.over&&M.yourBall&&M.down===4;
+export const canKick=M=>!M.over&&M.yourBall&&M.down===4&&M.step==='formation';
 export const kickType=M=>117-M.yard<=60?'FIELD_GOAL':'PUNT';
+export const canTrick=M=>!M.over&&M.momentum>=100&&M.step==='formation';
+const share=w=>{const t=Object.values(w).reduce((a,b)=>a+b);return Object.entries(w).map(([k,v])=>[k,v/t])};
 
-const weights=(M,f)=>callWeights({type:M.style[rivalSide(M)]},rivalSide(M),M,M.recent,theirs(M).bulk,f.bulk);
-
-// True chance your side wins the snap, against everything the rivals might call.
-export function outlook(M,move,f){
-  const w=weights(M,f),total=Object.values(w).reduce((a,b)=>a+b),rf=theirs(M);let e=0;
-  for(const t in w){
-    const you={ovr:rating(unit(M),move,f)},them={ovr:rating(rivalUnit(M),rivalUnit(M).moves.find(x=>x.t===t),rf)};
-    if(M.yourBall){you.fit=fit(move.t,f.bulk,rf.bulk);e+=w[t]/total*winProb(you,move.t,them,t)}
-    else{them.fit=fit(t,rf.bulk,f.bulk);e+=w[t]/total*(1-winProb(them,t,you,move.t))}
-  }
+// what the rivals may line up in, given your formation. An offense has already shown its hand.
+const rivalForms=(M,f)=>!M.yourBall||M.step==='play'?[[M.rivalFormation,1]]:share(formWeights('def',M.style.def,M,bulk('off',f)));
+// what they may call from there; they avoid leaning on tired players
+function rivalCalls(M,f,rf){
+  const sd=rivalSide(M),w=callWeights({type:M.style[sd]},sd,M,M.recent,bulk(sd,rf),bulk(side(M),f)),out={};
+  BOOK[sd][rf].forEach((p,i)=>out[i]=w[p.type]*(power(rivalUnit(M),p)/80)**7);
+  return out;
+}
+function odds(M,play,f,rp,rf){
+  const you={ovr:power(unit(M),play)},them={ovr:power(rivalUnit(M),rp)},a=bulk(side(M),f),b=bulk(rivalSide(M),rf);
+  if(M.yourBall){you.fit=fit(play.type,a,b);return winProb(you,play.type,them,rp.type)}
+  them.fit=fit(rp.type,b,a);return 1-winProb(them,rp.type,you,play.type);
+}
+// True chance your side wins the snap, against everything the rivals might do.
+export function outlook(M,play,f){
+  let e=0;
+  for(const[rf,p]of rivalForms(M,f))for(const[i,q]of share(rivalCalls(M,f,rf)))e+=p*q*odds(M,play,f,BOOK[rivalSide(M)][rf][i],rf);
   if(M.yourBall){
-    if(M.dist<=3&&move.t==='RUN')e+=.04;
-    if(M.dist>=8&&M.down>=3)e+=move.t==='LONG'?.06:move.t==='MIDDLE'?.04:0;
+    if(M.dist<=3&&play.type==='RUN')e+=.04;
+    if(M.dist>=8&&M.down>=3)e+=play.type==='LONG'?.06:play.type==='MIDDLE'?.04:play.type==='RUN'?-.05:0;
   }
   return e;
 }
 export function rankCalls(M){
-  return unit(M).moves.filter(m=>m.u).map(m=>{
-    const f=Object.entries(FORMS[side(M)]).map(([name,f])=>({name,e:outlook(M,m,f)})).sort((a,b)=>b.e-a.e);
-    return{type:m.t,play:m.n,formations:f.map(x=>x.name),e:f[0].e};
-  }).sort((a,b)=>b.e-a.e);
+  const forms=M.step==='play'?[M.formation]:Object.keys(BOOK[side(M)]);
+  return forms.flatMap(f=>plays(M,f).map((p,index)=>({formation:f,index,name:p.name,type:p.type,e:outlook(M,p,f)}))).sort((a,b)=>b.e-a.e);
 }
-// The ranking is always right. The coordinator's rating decides whether you hear the best, a middling or the worst call.
-function suggest(M){
-  const list=rankCalls(M),odds=coachOdds(M.yourBall?M.oc:M.dc),r=Math.random();
-  const tier=r<odds.best?0:r<odds.best+odds.mid?1:2;
-  const pick=list[tier===0?0:tier===1?Math.min(rnd(1,2),list.length-1):list.length-1];
-  return{type:pick.type,play:pick.play,formation:pick.formations[tier],expects:beats(M,pick.type)};
-}
-function readyUp(M){
-  if(unit(M).moves.every(m=>!m.u))unit(M).moves.forEach(m=>m.u=1); // never leave nothing to call
-  M.rivalFormation=pickForm(rivalSide(M),M.style[rivalSide(M)],M,M.lastBulk);
-  M.suggestion=suggest(M);
+// The ranking is always right. The coordinator's rating decides whether you hear the best, a middling or a poor call.
+export function coachCall(M){
+  const list=rankCalls(M),o=coachOdds(M.yourBall?M.oc:M.dc),r=Math.random(),n=list.length;
+  const c=list[r<o.best?0:r<o.best+o.mid?rnd(1,Math.max(1,Math.floor(n/2))):rnd(Math.floor(n*.7),n-1)];
+  return{...c,expects:beats(M,c.type)};
 }
 
 // --- actions
-export function setFormation(M,name){if(!M.over&&FORMS[side(M)][name])M.formation=name}
-
+export function askCoach(M){
+  if(M.over||M.advice||M.asks<1)return null;
+  M.asks--;return M.advice=coachCall(M);
+}
+export function chooseFormation(M,name){
+  if(M.over||M.step!=='formation'||!BOOK[side(M)][name])return[];
+  if(M.yourBall)M.rivalFormation=pickWeighted(formWeights('def',M.style.def,M,bulk('off',name)));
+  M.formation=name;M.step='play';
+  return[{type:'SHIFT',formation:name,rivalFormation:M.rivalFormation}];
+}
 export function callPlay(M,index){
-  const u=unit(M),r=rivalUnit(M),move=u.moves[index],f=mine(M),rf=theirs(M);
-  if(M.over||!move?.u)return[];
-  const theirType=pickWeighted(weights(M,f)),theirMove=r.moves.find(x=>x.t===theirType);
-  const slots=keySlots(move,f),rivalSlots=keySlots(theirMove,rf),you=leader(u,slots),them=leader(r,rivalSlots);
-  move.u--;M.recent=[...M.recent,move.t].slice(-3);M.lastBulk=f.bulk;M.stats.snaps++;
-  const A={ovr:rating(u,move,f)},B={ovr:rating(r,theirMove,rf)},off=M.yourBall;
-  const offType=off?move.t:theirType;
-  (off?A:B).fit=off?fit(offType,f.bulk,rf.bulk):fit(offType,rf.bulk,f.bulk);
-  const res=off?snap(A,offType,B,theirType):snap(B,offType,A,move.t);
-  const runner=off?you:them,stopper=off?them:you,matchup=off?res.m:-res.m;
-  if(matchup>0)M.stats.superEffective++;
-  const ev=[{type:'CALL',play:move.n,slots,names:slots.map(k=>player(u,k).name)},
-            {type:'RIVAL_CALL',play:theirMove.n,playType:theirType,slots:rivalSlots}];
-  if(matchup)ev.push({type:'MATCHUP',good:matchup>0});
+  const play=plays(M)[index];
+  if(M.over||M.step!=='play'||!play)return[];
+  const off=M.yourBall,u=unit(M),r=rivalUnit(M),rsd=rivalSide(M);
+  const rp=BOOK[rsd][M.rivalFormation][pickWeighted(rivalCalls(M,M.formation,M.rivalFormation))];
+  const a=bulk(side(M),M.formation),b=bulk(rsd,M.rivalFormation),offPlay=off?play:rp,defPlay=off?rp:play;
+  const A={ovr:power(u,play)},B={ovr:power(r,rp)};
+  (off?A:B).fit=off?fit(offPlay.type,a,b):fit(offPlay.type,b,a);
+  const res=snap(off?A:B,offPlay.type,off?B:A,defPlay.type),matchup=off?res.m:-res.m;
+  M.recent=[...M.recent,play.type].slice(-3);
+  if(matchup>0){M.stats.superEffective++;charge(M,18)}else if(matchup<0)charge(M,-10);
+  const ev=[{type:'CALL',play:play.name,playType:play.type,slots:play.key,rivalPlay:rp.name,rivalType:rp.type,rivalSlots:rp.key,matchup}];
+  const you=leader(u,play),them=leader(r,rp);
+  tire(M,play.key,rp.key,(res.yards>=4&&!res.turnover)===off);
+  return resolve(M,ev,res,off?you:them,off?them:you);
+}
+export function trickPlay(M){
+  if(!canTrick(M))return[];
+  const off=M.yourBall,u=unit(M),r=rivalUnit(M),key=off?['QB','RB','WR']:['EDGE','MLB','WLB'],res=trick(off);
+  M.momentum=0;
+  const you=player(u,off?'WR':'EDGE'),them=player(r,off?'FS':'QB');
+  tire(M,key,[],true);
+  return resolve(M,[{type:'TRICK',play:off?'Flea Flicker':'Jailbreak Blitz',slots:key}],{pick6:false,inc:false,turnover:null,...res},off?you:them,off?them:you);
+}
+export const kick=M=>canKick(M)?doKick(M,[]):[];
+// What the coordinator does when Auto is on for this unit.
+export function autoDecide(M){
+  if(M.step==='formation'){
+    if(canTrick(M)&&M.down<3)return{act:'trick'};
+    if(canKick(M)&&!(M.dist<=2&&M.yard>=50)&&!(M.possession>=REGULATION-2&&M.you<M.rival&&kickType(M)==='PUNT'))return{act:'kick'};
+  }
+  const c=coachCall(M);return M.step==='formation'?{act:'formation',name:c.formation,then:c.index}:{act:'play',index:c.index};
+}
 
+// --- internals
+function readyUp(M){
+  M.step='formation';M.advice=null;M.formation='Base';
+  M.rivalFormation=M.yourBall?'Base':pickWeighted(formWeights('off',M.style.off,M));
+}
+const charge=(M,n)=>{M.momentum=Math.max(0,Math.min(100,M.momentum+n))};
+function tire(M,mine,theirs,youWon){
+  for(const[u,key,lost]of[[unit(M),mine,!youWon],[rivalUnit(M),theirs,youWon]])
+    for(const p of u.men)key.includes(p.slot)?drain(p,COST+(lost?HIT:0)):rest(p,REST);
+}
+function resolve(M,ev,res,runner,stopper){
+  const off=M.yourBall;M.stats.snaps++;
   if(res.turnover){
+    if(!off)charge(M,25);
     ev.push({type:'TURNOVER',kind:res.turnover,by:stopper.name,yoursNow:!off,returned:res.pick6});
     return res.pick6?score(M,ev,!off,7,'DEFENSIVE_TD'):endDrive(M,ev,100-M.yard);
   }
   const yards=Math.min(res.yards,100-M.yard);
   M.yard+=yards;if(off)M.stats.yards+=yards;
-  ev.push({type:'GAIN',yards,incomplete:res.inc,runner:runner.name,stopper:stopper.name,yard:M.yard,youWon:(yards>=4)===off});
+  if(off?yards>=20:yards<=0)charge(M,off?15:7);
+  ev.push({type:'GAIN',yards,incomplete:!!res.inc,runner:runner.name,stopper:stopper.name,yard:M.yard,youWon:(yards>=4)===off});
   if(M.yard>=100)return score(M,ev,off,7,'TD');
   if(M.yard<=0)return score(M,ev,!off,2,'SAFETY');
   M.dist-=yards;
-  if(M.dist<=0){M.down=1;M.dist=Math.min(10,100-M.yard);ev.push({type:'FIRST_DOWN'})}
+  if(M.dist<=0){M.down=1;M.dist=Math.min(10,100-M.yard);if(off)charge(M,4);ev.push({type:'FIRST_DOWN'})}
   else if(++M.down>4){ev.push({type:'DOWNS'});return endDrive(M,ev,100-M.yard)}
   if(!off&&M.down===4&&rivalsKick(M))return doKick(M,ev);
   readyUp(M);
   return ev;
 }
-export function kick(M){return canKick(M)?doKick(M,[]):[]}
-
 function rivalsKick(M){
   const lastChance=M.possession>=REGULATION-1&&M.rival<M.you,d=117-M.yard;
   if(M.dist<=2&&M.yard>=50)return false;
@@ -117,7 +158,7 @@ function doKick(M,ev){
   return endDrive(M,ev,Math.max(10,Math.min(80,100-M.yard-rnd(30,41))));
 }
 function score(M,ev,yours,points,how){
-  if(yours)M.you+=points;else M.rival+=points;
+  if(yours)M.you+=points;else{M.rival+=points;if(points===7)charge(M,-25)}
   ev.push({type:'SCORE',by:yours?'you':'rival',points,how,you:M.you,rival:M.rival});
   return endDrive(M,ev,35);
 }
@@ -125,11 +166,10 @@ function endDrive(M,ev,start){
   M.possession++;
   const even=M.possession%2===0;
   const settled=even?M.possession>=REGULATION&&M.you!==M.rival:M.possession>=REGULATION-1&&M.rival>M.you;
-  if(settled){M.over=true;M.suggestion=null;ev.push({type:'FINAL',win:M.you>M.rival,...M.stats});return ev}
+  if(settled){M.over=true;ev.push({type:'FINAL',win:M.you>M.rival,...M.stats});return ev}
   const overtime=M.possession>=REGULATION;
-  M.yourBall=!M.yourBall;M.yard=overtime?50:Math.max(3,Math.min(95,start));M.down=1;M.dist=Math.min(10,100-M.yard);
-  M.recent=[];M.lastBulk=0;M.formation='Base';
-  if(overtime)unit(M).moves.forEach(m=>m.u=Math.max(m.u,2));
+  for(const t of[M.teams.u,M.teams.r])for(const u of[t.off,t.def])u.men.forEach(p=>rest(p,BREATHER));
+  M.yourBall=!M.yourBall;M.yard=overtime?50:Math.max(3,Math.min(95,start));M.down=1;M.dist=Math.min(10,100-M.yard);M.recent=[];
   readyUp(M);
   ev.push({type:'NEW_DRIVE',yourBall:M.yourBall,yard:M.yard,overtime,firstOvertime:M.possession===REGULATION});
   return ev;

@@ -1,6 +1,6 @@
 # Gridiron battle
 
-Turn-based football battles: read the rival, pick a formation, call a play. Your whole team is on the field and three key players power each play.
+Turn-based football battles. Each snap: pick a formation, see how the rivals line up, then call one of its three plays. Three key players power each play and tire as you use them. Good reads build momentum for a trick play, the coach can be asked three times a game, and either side of the ball can run on Auto.
 
 ## Layout
 
@@ -17,9 +17,9 @@ Turn-based football battles: read the rival, pick a formation, call a play. Your
 ## Use
 
 ```js
-import {createMatch, setFormation, callPlay, kick, canKick} from './src/match.js';
+import {createMatch, chooseFormation, callPlay} from './src/match.js';
 const match = createMatch({oc: 75, dc: 75});
-setFormation(match, match.suggestion.formation);
+chooseFormation(match, 'Heavy');
 const events = callPlay(match, 0);
 ```
 

@@ -35,7 +35,6 @@ const SPOT={
   off:{T:[92,0],G:[142,0],C:[192,0],TE:[242,0],WR:[346,4],TE2:[42,0],WR2:[42,6],QB:[170,74],RB:[236,80]},
   def:{EDGE:[118,0],DT:[194,0],DT2:[268,0],WLB:[100,72],NCB:[84,62],MLB:[186,78],CB1:[36,8],CB2:[352,8],FS:[276,76]}};
 const FAR={EDGE:[110,0],DT:[188,0],DT2:[258,0],WLB:[104,-44],NCB:[298,-24],MLB:[160,-40],CB1:[38,-12],CB2:[350,-16],FS:[232,-62]};
-export const isBack=slot=>['QB','RB','WLB','NCB','MLB','FS'].includes(slot);
 export function place(team,sd,slot){
   if(team==='you'){const[x,y]=SPOT[sd][slot];return{x,y:276+y,k:.86+y*.0016}}
   const[x,y]=sd==='def'?FAR[slot]:[390-SPOT.off[slot][0],-SPOT.off[slot][1]*.56];
@@ -44,10 +43,15 @@ export function place(team,sd,slot){
 const player=(team,sd,slot)=>{const p=place(team,sd,slot);
   return`<g class="p ${team}" data-s="${slot}" transform="translate(${p.x} ${p.y}) scale(${p.k.toFixed(3)})">${el(0,1,25,6,'#0b3b22','opacity=".45"')}<ellipse class="ring" cy="1" rx="31" ry="10" fill="none" stroke-width="5"/><g class="b">${figure(slot,team,team==='you')}</g></g>`};
 export const players=(team,sd,slots)=>slots.map(s=>[place(team,sd,s).y,player(team,sd,s)]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('');
-export function chip(team,sd,slot,value){
-  const p=place(team,sd,slot),back=isBack(slot);
-  const[x,y]=team==='rival'?[p.x,p.y-66]:back?[p.x+(p.x>300?-44:44),p.y-32]:[p.x,p.y+14];
-  return`<g class="chip ${team}" transform="translate(${x} ${y})"><rect x="-15" y="-12" width="30" height="20" rx="10"/><text y="4" font-size="15" text-anchor="middle">${value}</text></g>`;
+const heat=e=>e<35?'#ff5a3c':e<65?'#ffd23c':'#8ff0ae';
+export const energyColor=heat;
+export function bar(team,sd,slot,energy){
+  const p=place(team,sd,slot),y=p.y+(team==='rival'?8:12);
+  return`<g transform="translate(${p.x} ${y})"><rect x="-19" y="-4" width="38" height="8" rx="4" fill="#0b1c33"/><rect x="-17" y="-2" width="${(34*energy/100).toFixed(1)}" height="4" rx="2" fill="${heat(energy)}"/></g>`;
+}
+// little overhead picture of a formation for its button
+export function diagram(sd,slots){
+  return`<svg viewBox="0 0 390 130" aria-hidden="true">${slots.map(s=>{const[x,y]=SPOT[sd][s];return`<circle cx="${x}" cy="${sd==='off'?28+y*.9:100-y*.9}" r="17" fill="currentColor"/>`}).join('')}<rect y="${sd==='off'?0:124}" width="390" height="6" rx="3" fill="currentColor" opacity=".45"/></svg>`;
 }
 
 export function stadium(){
