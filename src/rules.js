@@ -25,8 +25,8 @@ export function snap(o,ot,d,dt){
 }
 export const kickOdds=d=>d<=25?.96:d<=35?.9:d<=42?.82:d<=48?.7:d<=53?.55:d<=58?.35:.18;
 // Formations. bulk: +1 big bodies, -1 speed. swap: which starter leaves and who replaces him.
-export const FORMS={off:{Heavy:{bulk:1,out:'WR',in:'TE2',tip:'Run +'},Base:{bulk:0,tip:'Balanced'},Spread:{bulk:-1,out:'TE',in:'WR2',tip:'Pass +'}},
-             def:{Stacked:{bulk:1,out:'CB2',in:'DT2',tip:'Stops run'},Base:{bulk:0,tip:'Balanced'},Nickel:{bulk:-1,out:'WLB',in:'NCB',tip:'Stops pass'}}};
+export const FORMS={off:{Heavy:{bulk:1,out:'WR3',in:'TE2',tip:'Run +'},Base:{bulk:0,tip:'Balanced'},Spread:{bulk:-1,out:'TE1',in:'WR4',tip:'Pass +'}},
+             def:{Stacked:{bulk:1,out:'S2',in:'DT3',tip:'Stops run'},Base:{bulk:0,tip:'Balanced'},Nickel:{bulk:-1,out:'LB3',in:'CB3',tip:'Stops pass'}}};
 // Bigger than the other side: runs gain, short and long passes suffer. Middle passes do not care.
 export const fit=(t,ob,db)=>1+(t==='RUN'?.2:t==='MIDDLE'?0:-.1)*(ob-db);
 // Same curve as the repo's hcPickWeights, now applied to the OC / DC.
@@ -63,7 +63,7 @@ export function callWeights(star,side,sit,recent,own=0,foe=0){
 export function pickWeighted(w){let r=Math.random()*Object.values(w).reduce((a,b)=>a+b);for(const k in w)if((r-=w[k])<=0)return k;return Object.keys(w)[0]}
 
 // Stamina. Tired players play below their rating; the QB tires at half speed because most passes need him.
-export const TIRED=.3,COST=20,HIT=8,REST=3,BREATHER=14,HALFTIME=45;
+export const TIRED=.3,COST=26,HIT=9,REST=2,BREATHER=14,HALFTIME=45;
 export const effective=p=>p.ovr-(100-p.energy)*TIRED;
 export const drain=(p,n)=>{p.energy=Math.max(0,p.energy-(p.slot==='QB'?n/2:n))};
 export const rest=(p,n)=>{p.energy=Math.min(100,p.energy+n)};

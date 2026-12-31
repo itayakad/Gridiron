@@ -1,5 +1,6 @@
 // Toy league artwork. Every function returns SVG markup; nothing here knows the rules.
-const NUM={T:72,G:65,C:54,TE:87,TE2:89,WR:81,WR2:11,QB:12,RB:28,EDGE:91,DT:97,DT2:95,MLB:50,WLB:55,NCB:25,CB1:21,CB2:33,FS:44};
+const NUM={QB:12,RB:28,WR1:81,WR2:11,WR3:84,WR4:17,TE1:87,TE2:89,LT:72,LG:65,C:54,RG:66,RT:78,
+  EDGE1:91,EDGE2:90,DT1:97,DT2:93,DT3:95,LB1:50,LB2:52,LB3:58,CB1:21,CB2:33,CB3:25,S1:31,S2:44};
 const SKIN=['#8a5533','#f0bd93','#5f3a25','#c98a5e'];
 const KIT={you:['#2458e6','#173a9e','#5b88ff'],rival:['#f0522b','#b03213','#ff8a63']};
 const INK='#1b1f30';
@@ -30,23 +31,23 @@ export function coach(kind){
   ${pa('M45 30Q50 42 38 43','none',`stroke="${INK}" stroke-width="2.5" stroke-linecap="round"`)+el(46,29,4,6,INK)}</g><clipPath id="cc"><circle cx="30" cy="30" r="30"/></clipPath></svg>`;
 }
 
-// Positions in view units. Your team is near the camera, seen from behind; rivals face you.
+// Positions in view units, eleven a side. Your team is near the camera, seen from behind; rivals face you.
 const SPOT={
-  off:{T:[92,0],G:[142,0],C:[192,0],TE:[242,0],WR:[346,4],TE2:[42,0],WR2:[42,6],QB:[170,74],RB:[236,80]},
-  def:{EDGE:[118,0],DT:[194,0],DT2:[268,0],WLB:[100,72],NCB:[84,62],MLB:[186,78],CB1:[36,8],CB2:[352,8],FS:[276,76]}};
-const FAR={EDGE:[110,0],DT:[188,0],DT2:[258,0],WLB:[104,-44],NCB:[298,-24],MLB:[160,-40],CB1:[38,-12],CB2:[350,-16],FS:[232,-62]};
+  off:{LT:[121,0],LG:[158,0],C:[195,0],RG:[232,0],RT:[269,0],TE1:[306,0],TE2:[84,0],WR1:[24,4],WR2:[366,4],WR3:[72,20],WR4:[318,20],QB:[195,54],RB:[244,68]},
+  def:{EDGE1:[108,0],DT1:[158,0],DT3:[195,2],DT2:[232,0],EDGE2:[282,0],LB1:[126,42],LB2:[195,46],LB3:[264,42],CB3:[322,30],CB1:[26,8],CB2:[364,8],S1:[152,88],S2:[240,88]}};
+const FAR={EDGE1:[108,0],DT1:[160,0],DT3:[195,0],DT2:[230,0],EDGE2:[282,0],LB1:[134,-24],LB2:[195,-26],LB3:[256,-24],CB3:[312,-14],CB1:[40,-10],CB2:[350,-10],S1:[158,-50],S2:[238,-50]};
 export function place(team,sd,slot){
-  if(team==='you'){const[x,y]=SPOT[sd][slot];return{x,y:276+y,k:.86+y*.0016}}
-  const[x,y]=sd==='def'?FAR[slot]:[390-SPOT.off[slot][0],-SPOT.off[slot][1]*.56];
-  return{x,y:(sd==='def'?198:206)+y*.62,k:.74+y*.0016};
+  if(team==='you'){const[x,y]=SPOT[sd][slot];return{x,y:270+y,k:.66+y*.0016}}
+  const[x,y]=sd==='def'?FAR[slot]:[390-SPOT.off[slot][0],-SPOT.off[slot][1]*.55];
+  return{x:195+(x-195)*.94,y:204+y,k:.6+y*.0022};
 }
 const player=(team,sd,slot)=>{const p=place(team,sd,slot);
   return`<g class="p ${team}" data-s="${slot}" transform="translate(${p.x} ${p.y}) scale(${p.k.toFixed(3)})">${el(0,1,25,6,'#0b3b22','opacity=".45"')}<ellipse class="ring" cy="1" rx="31" ry="10" fill="none" stroke-width="5"/><g class="b">${figure(slot,team,team==='you')}</g></g>`};
 export const players=(team,sd,slots)=>slots.map(s=>[place(team,sd,s).y,player(team,sd,s)]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('');
 const heat=e=>e<35?'#ff5a3c':e<65?'#ffd23c':'#8ff0ae';
 export function bar(team,sd,slot,energy){
-  const p=place(team,sd,slot),y=p.y+(team==='rival'?8:12);
-  return`<g transform="translate(${p.x} ${y})"><rect x="-19" y="-4" width="38" height="8" rx="4" fill="#0b1c33"/><rect x="-17" y="-2" width="${(34*energy/100).toFixed(1)}" height="4" rx="2" fill="${heat(energy)}"/></g>`;
+  const p=place(team,sd,slot),y=p.y+(team==='rival'?6:9);
+  return`<g transform="translate(${p.x} ${y}) scale(${(p.k*1.12).toFixed(2)})"><rect x="-19" y="-4" width="38" height="8" rx="4" fill="#0b1c33"/><rect x="-17" y="-2" width="${(34*energy/100).toFixed(1)}" height="4" rx="2" fill="${heat(energy)}"/></g>`;
 }
 // --- the field, in perspective. d is yards ahead of the line of scrimmage, which always sits at y 228.
 const HORIZON=80,LINE=228,DEPTH=22,HALF=225;

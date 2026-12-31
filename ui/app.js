@@ -1,7 +1,7 @@
 // Draws the match and plays back its events. All rules live in src/.
 import * as Art from './art.js';
 import {OFF,DEF,CHART,FORMS,coachOdds,PLAY_CLOCK,AUDIBLE_COST} from '../src/rules.js';
-import {NAME,COACH,PLAYS,playById,defaultBook,FAVORITES} from '../src/teams.js';
+import {NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
 import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,rating,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,audible,canAudible,clockExpired,quarter,gameClock,isOvertime,ASKS} from '../src/match.js';
 
 const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -16,9 +16,7 @@ const saveBook=()=>{try{localStorage.setItem('gridiron-playbook',JSON.stringify(
 let M=createMatch({book:saved()}),V=M,started=false,busy=false,run=0,hurry=null,autoTimer=0,hike=0,hikeAt=1,clock=PLAY_CLOCK,held=false,tossing=false;
 
 $('svg').innerHTML='<rect x="-400" y="-400" width="1190" height="800" fill="#0f2a4a"/><g id="stands">'+Art.stands()+'</g><g id="turf"></g><g id="far"></g><g id="farbars"></g><g id="near"></g><g id="bars"></g>';
-const BENCH=['TE2','WR2','NCB','DT2'];
-const LINEUP={off:['T','G','C','TE','WR','QB','RB','TE2','WR2'],def:['EDGE','DT','WLB','MLB','CB1','CB2','FS','NCB','DT2']};
-const onField=(sd,name)=>{const f=FORMS[sd][name];return LINEUP[sd].filter(s=>BENCH.includes(s)?s===f.in:s!==f.out)};
+const onField=(sd,name)=>{const f=FORMS[sd][name];return SLOTS[sd].filter(s=>SUBS.includes(s)?s===f.in:s!==f.out)};
 
 // --- drawing
 let stamp='';
@@ -72,7 +70,7 @@ function drawMain(){
   if(off)el.className='wait';
   el.innerHTML=plays(V).map(p=>{
     const legs=p.key.map(k=>player(u,k));
-    return`<button class="play ${V.advice?.id===p.id?'tip':''} ${V.play===p.id&&(busy||V.step==='set')?'called':''}" data-play="${p.id}" style="--t:var(--${p.type})" ${off||p.id===V.previous?'disabled':''} aria-label="${p.name}, ${low(p.type)} from ${p.formation}. ${legs.map(x=>`${x.slot} ${Math.round(x.energy)} percent energy`).join(', ')}"><b class="d">${p.name}</b><span>${p.formation} ${SHORT[p.type]}</span>${energyLegs(legs)}</button>`}).join('')
+    return`<button class="play ${V.advice?.id===p.id?'tip':''} ${V.play===p.id&&(busy||V.step==='set')?'called':''}" data-play="${p.id}" style="--t:var(--${p.type})" ${off||p.id===V.previous?'disabled':''} aria-label="${p.name}, ${low(p.type)} from ${p.formation}. ${legs.map(x=>`${POSITION[x.pos]} ${Math.round(x.energy)} percent energy`).join(', ')}"><b class="d">${p.name}</b><span>${p.formation} ${SHORT[p.type]}</span>${energyLegs(legs)}</button>`}).join('')
    +Array.from({length:FAVORITES-V.book[side(V)].length},()=>`<button class="play empty" data-all ${off?'disabled':''} aria-label="Add a favorite">+</button>`).join('');
 }
 function boxScore(){
@@ -213,7 +211,7 @@ function guide(){
   browsing=false;
   const team=k=>{const u=M.teams.u[k],v=k==='off'?M.oc:M.dc;
     return`<h3>${k==='off'?'Offense':'Defense'}</h3><div class="oc">${Art.coach(k)}<span><b>${COACH[k]}</b>Right call ${Math.round(coachOdds(v).best*100)}% of the time</span><div>${[55,75,95].map(n=>`<button class="d" data-coach="${k}" data-v="${n}" aria-pressed="${n===v}">${n}</button>`).join('')}</div></div>
-    <div class="men">${u.men.map(p=>`<div>${Art.portrait(p.slot)}<span class="d">${p.ovr}</span> ${p.slot}<br>${p.name}</div>`).join('')}</div>`};
+    <div class="men">${u.men.map(p=>`<div>${Art.portrait(p.slot)}<span class="d">${p.ovr}</span> ${p.pos}<br>${p.name}</div>`).join('')}</div>`};
   $('sheet').innerHTML=`<h2>Matchups</h2><div class="chart"><b>Offense</b><b>Beats</b><b>Loses to</b>${OFF.map(t=>tag(t)+tag(DEF.find(d=>CHART[t][d]===1))+tag(DEF.find(d=>CHART[t][d]===-1))).join('')}</div>
   <p><b>Plays:</b> your nine favorites sit on the grid. <b>All plays</b> has the other 15, but browsing burns the clock. Each play brings its own formation. Bigger teams run better, faster teams pass better.</p>
   <p><b>Quarters:</b> each team gets one drive per quarter. Whoever loses the coin toss gets the ball first after halftime. Halftime gives everyone a real rest. A tie goes to overtime.</p>

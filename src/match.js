@@ -9,7 +9,7 @@ export const REGULATION=QUARTERS*PER_QUARTER;
 export const ASKS=3;                             // coach calls per game, for each coordinator
 
 export function createMatch({oc=75,dc=75,teams=createTeams(),book=defaultBook(),style,auto={off:false,def:false},first=Math.random()<.5}={}){ // first: you won the toss
-  const M={version:6,teams,book,oc,dc,auto:{...auto},style:style??{off:OFF[rnd(0,3)],def:DEF[rnd(0,3)]},
+  const M={version:7,teams,book,oc,dc,auto:{...auto},style:style??{off:OFF[rnd(0,3)],def:DEF[rnd(0,3)]},
     you:0,rival:0,possession:0,first,yourBall:first,yard:35,down:1,dist:10,
     step:'call',play:null,formation:'Base',rivalFormation:'Base',audibled:false,previous:null,fooled:null,recent:[],asks:{off:ASKS,def:ASKS},driveSnaps:0,quarters:Array.from({length:QUARTERS},()=>[0,0]),advice:null,momentum:0,over:false,
     stats:{snaps:0,yards:0,superEffective:0}};
@@ -36,6 +36,8 @@ const options=(sd,f)=>PLAYS.filter(p=>p.side===sd&&p.formation===f);
 export const rating=(u,play)=>Math.round(play.key.reduce((a,k)=>a+player(u,k).ovr,0)/3);
 const power=(u,play)=>play.key.reduce((a,k)=>a+effective(player(u,k)),0)/3;
 const leader=(u,play)=>play.key.map(k=>player(u,k)).sort((a,b)=>effective(b)-effective(a))[0];
+// who has the ball: the back on a run, otherwise the freshest receiver in the play. Never a lineman.
+const carrier=(u,play)=>play.type==='RUN'?player(u,'RB'):leader(u,{key:play.key.filter(k=>/^(WR|TE|RB)/.test(k))});
 const bulk=(sd,f)=>FORMS[sd][f].bulk;
 export const beats=(M,type)=>M.yourBall?DEF.find(d=>CHART[type][d]===1):OFF.find(o=>CHART[o][type]===-1);
 export const canKick=M=>!M.over&&M.yourBall&&M.down===4&&M.step==='call';
@@ -136,15 +138,15 @@ export function snapBall(M){
   M.recent=[...M.recent,play.type].slice(-3);
   if(matchup>0){M.stats.superEffective++;charge(M,18)}else if(matchup<0)charge(M,-10);
   const ev=[{type:'CALL',play:play.name,playType:play.type,slots:play.key,rivalPlay:rp.name,rivalType:rp.type,rivalSlots:rp.key,matchup}];
-  const you=leader(u,play),them=leader(r,rp);
+  const you=off?carrier(u,play):leader(u,play),them=off?leader(r,rp):carrier(r,rp);
   tire(M,play.key,rp.key,(res.yards>=4&&!res.turnover)===off);
   return resolve(M,ev,res,off?you:them,off?them:you);
 }
 export function trickPlay(M){
   if(!canTrick(M))return[];
-  const off=M.yourBall,u=unit(M),r=rivalUnit(M),key=off?['QB','RB','WR']:['EDGE','MLB','WLB'],res=trick(off);
+  const off=M.yourBall,u=unit(M),r=rivalUnit(M),key=off?['QB','RB','WR1']:['EDGE1','LB1','LB2'],res=trick(off);
   M.momentum=0;
-  const you=player(u,off?'WR':'EDGE'),them=player(r,off?'FS':'QB');
+  const you=player(u,off?'WR1':'EDGE1'),them=player(r,off?'S1':'QB');
   tire(M,key,[],true);
   return resolve(M,[{type:'TRICK',play:off?'Flea Flicker':'Jailbreak Blitz',slots:key}],{pick6:false,inc:false,turnover:null,...res},off?you:them,off?them:you);
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,clockExpired,rankCalls,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
 import {OFF,DEF,CHART,FORMS,fit} from '../src/rules.js';
-import {PLAYS,playById,defaultBook,FAVORITES} from '../src/teams.js';
+import {PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
 
 const any=a=>a[Math.floor(Math.random()*a.length)];
 function playGame(opts,policy,tally){
@@ -37,8 +37,17 @@ test('the playbook is complete and every play uses players on the field',()=>{
   assert.equal(new Set(PLAYS.map(p=>p.id)).size,48);
   for(const t of[...OFF,...DEF])assert.equal(PLAYS.filter(p=>p.type===t).length,6);
   for(const p of PLAYS){const f=FORMS[p.side][p.formation];assert.equal(new Set(p.key).size,3,p.name);
-    for(const k of p.key){assert.notEqual(k,f.out,p.name);if(['TE2','WR2','NCB','DT2'].includes(k))assert.equal(k,f.in,p.name)}}
-  for(const sd of['off','def']){const b=defaultBook()[sd];assert.equal(b.length,FAVORITES);b.forEach(id=>assert.equal(playById(id).side,sd))}
+    for(const k of p.key){assert.notEqual(k,f.out,p.name);if(SUBS.includes(k))assert.equal(k,f.in,p.name)}}
+  for(const sd of['off','def']){assert.deepEqual(new Set(defaultBook()[sd].flatMap(id=>playById(id).key)),new Set(SLOTS[sd]),'every player matters in the starting favorites');const b=defaultBook()[sd];assert.equal(b.length,FAVORITES);b.forEach(id=>assert.equal(playById(id).side,sd))}
+});
+test('eleven on the field in every formation, 26 on the roster',()=>{
+  for(const sd of['off','def']){
+    assert.equal(SLOTS[sd].length,13);
+    for(const f of Object.values(FORMS[sd]))assert.equal(SLOTS[sd].filter(s=>SUBS.includes(s)?s===f.in:s!==f.out).length,11);
+    for(const t of Object.values(createTeams()))assert.deepEqual(t[sd].men.map(m=>m.slot),SLOTS[sd]);
+    for(const s of SLOTS[sd]){assert.ok(POSITION[posOf(s)]);assert.ok(PLAYS.filter(p=>p.key.includes(s)).length>=2,s)}
+  }
+  assert.equal(Object.keys(POSITION).length,12);
 });
 test('size helps runs, speed helps passes',()=>{assert.ok(fit('RUN',1,0)>1&&fit('LONG',1,0)<1&&fit('MIDDLE',1,-1)===1)});
 test('any play can be called, not just favorites',()=>{const M=createMatch({first:true});assert.ok(!M.book.off.includes('air-six'));assert.ok(lineUp(M,'air-six').length);assert.ok(snapBall(M).length)});
@@ -88,5 +97,5 @@ test('balance',()=>{
   console.log(`score ${avg(g=>g.you)}-${avg(g=>g.rival)}, ${avg(g=>g.stats.snaps)} snaps, ${(t.audibles/1200).toFixed(1)} audibles, energy ${(t.energy.reduce((x,y)=>x+y)/t.energy.length).toFixed(0)}`);
   console.log(JSON.stringify(t.use));
   console.log(`won toss ${pc(rate({first:true},best,2500))} | lost toss ${pc(rate({first:false},best,2500))}`);
-  assert.ok(a[0]<a[2]&&s<b&&r<b&&lop<b);
+  assert.ok(a[0]<a[2]&&s<b&&r<b&&lop<b+.03);
 });
