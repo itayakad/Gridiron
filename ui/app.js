@@ -2,7 +2,7 @@
 import * as Art from './art.js';
 import {OFF,DEF,FORMS,effective,coachOdds,PLAY_CLOCK,AUDIBLE_COST,flagRisk} from '../src/rules.js';
 import {NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
-import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,rating,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,battles,coverage,numbers,lookOf,audible,canAudible,currentPlay,audibles,clockExpired,quarter,gameClock,isOvertime,ASKS} from '../src/match.js';
+import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,rating,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,battles,coverage,numbers,lookOf,audible,canAudible,currentPlay,audibles,clockExpired,quarter,isOvertime,ASKS} from '../src/match.js';
 
 const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const low=t=>NAME[t].toLowerCase(),last=n=>n.split(' ').pop();
@@ -10,6 +10,8 @@ const ONE={RUN:'a run',SHORT:'a short pass',MIDDLE:'a middle pass',LONG:'a long 
 const MANY={RUN:'runs',SHORT:'short passes',MIDDLE:'middle passes',LONG:'long passes'};
 const BAR={RUN:'Run',SHORT:'Short',MIDDLE:'Middle',LONG:'Long',ZONE:'Zone',BLITZ:'Blitz',ZBLITZ:'Z-blitz',MAN:'Man'};
 const ord=n=>['','1st','2nd','3rd','4th'][n],spot=y=>y===50?'midfield':y<50?`own ${y}`:`opp ${100-y}`;
+// where the ball is on the field, from your side of it
+const place=m=>{const y=m.yourBall?m.yard:100-m.yard;return y===50?'50':y<50?`OWN ${y}`:`OPP ${100-y}`};
 // M is the live match. V is what the screen shows: during playback it stays at the moment before the snap.
 const saved=()=>{try{const b=JSON.parse(localStorage.getItem('gridiron-playbook'));if(['off','def'].every(k=>Array.isArray(b[k])&&b[k].every(id=>playById(id)?.side===k)))return b}catch{}return defaultBook()};
 const load=(k,d)=>{try{return{...d,...JSON.parse(localStorage.getItem(k))}}catch{return d}},store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
@@ -75,7 +77,9 @@ function draw(){
   $('you').textContent=V.you;$('rival').textContent=V.rival;
   if(started){
     $('down').textContent=V.over?'Final':`${ord(V.down)} and ${V.yard+V.dist>=100?'goal':V.dist}`;
-    $('drive').textContent=V.over?(V.quarters.length>4?'After overtime':'After four quarters'):`${isOvertime(V)?'Overtime':`Q${quarter(V)}  ${gameClock(V)}`}, ${V.yourBall?'offense':'defense'}`;
+    $('drive').textContent=V.over?(V.quarters.length>4?'After overtime':'After four quarters'):`${isOvertime(V)?'OT':`Q${quarter(V)}`}, ${place(V)}`;
+    // like a TV scoreboard: a football sits by the team that has it
+    const has=V.over||tossing?null:V.yourBall;$('youball').classList.toggle('on',has===true);$('rivalball').classList.toggle('on',has===false);
     if(tossing){$('down').textContent='Coin toss';$('drive').textContent='Winner gets the ball first'}
     const lately=V.seen[rivalSide(V)].map(x=>FORMS.def[x]?x:BAR[x]).join(', ');
     $('look').innerHTML=V.over||tossing?'':V.yourBall?(huddled()?`<b class="d">Huddle</b>${lately?`They showed ${lately}`:'Pick a play'}`:`<b class="d">${PLAIN[V.rivalFormation]}</b>${V.rivalFormation}, ${where(lookOf(V).help)}`):`<b class="d">${V.rivalFormation} offense</b>${lately?`They ran ${lately}`.replace('They ran','Last calls:'):''}`;
@@ -154,8 +158,8 @@ function drawBar(){
 }
 
 // --- pacing
-const watching=()=>V.auto[side(V)]; // auto plays run at double speed
-const pause=ms=>new Promise(r=>{const t=setTimeout(done,watching()?ms*.5:ms);function done(){clearTimeout(t);hurry=null;r()}hurry=done});
+const watching=()=>V.auto[side(V)]; // auto plays run a little faster than yours
+const pause=ms=>new Promise(r=>{const t=setTimeout(done,watching()?ms*.75:ms);function done(){clearTimeout(t);hurry=null;r()}hurry=done});
 function say(t,face=false){$('talk').innerHTML=(face?Art.coach(side(V)):'')+'<span></span>';$('talk').lastChild.textContent=t}
 function pop(t,mood=''){const p=$('pop');p.textContent=t;p.className='d';void p.offsetWidth;p.className='d on '+mood}
 function celebrate(win){
@@ -258,7 +262,7 @@ function coachPlays(){
   if(d.act==='trick')return play(()=>trickPlay(M));
   lineUp(M,d.id);V=M;settle();draw();preview();drawBar();
   say(`Coach ${last(COACH[side(M)])} calls ${playById(d.id).name}.`,true);
-  autoTimer=setTimeout(()=>{if(id===run&&!busy)play(()=>snapBall(M))},calm?300:900);
+  autoTimer=setTimeout(()=>{if(id===run&&!busy)play(()=>snapBall(M))},calm?450:1350);
 }
 function start(){
   clearTimeout(autoTimer);++run;busy=true;started=true;tossing='ask';M=createMatch({oc:M.oc,dc:M.dc,auto:M.auto,book:M.book,first:true});V=M;settle();

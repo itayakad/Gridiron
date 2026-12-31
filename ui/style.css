@@ -24,8 +24,9 @@ h1{position:absolute;left:0;right:0;top:calc(max(18px,env(safe-area-inset-top)) 
 nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}nav button{min-height:60px;border-radius:16px;background:var(--deep);font-size:19px;line-height:1.05;box-shadow:0 4px 0 #071a30;padding:4px}
 nav button:active,#play:active{transform:translateY(3px)}
 .ovr{font-size:30px;background:var(--gold);border-radius:14px;padding:4px 12px;line-height:1.1}
-#score{flex:none;display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 16px}
-#score>div{display:flex;align-items:center;gap:10px}#score .d{font-size:36px;line-height:1}
+#score{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:56px;padding:0 16px}
+#score>div{display:flex;align-items:center;gap:8px;white-space:nowrap}#score>div:last-child{justify-content:flex-end}#score .d{font-size:36px;line-height:1}
+#score i{width:24px;height:15px;border-radius:50%;background:#8b4a1f;border:2px solid #fff;display:none}#score i.on{display:block;animation:in .3s}
 #score .mid{display:block;text-align:center;line-height:1.15}#score .mid .d{font-size:19px}#drive{font-size:14px;font-variant-numeric:tabular-nums}
 
 #scene{flex:1 1 0;min-height:170px;max-height:min(92vw,442px);position:relative;overflow:hidden;background:var(--night)}
