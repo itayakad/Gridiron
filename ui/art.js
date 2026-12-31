@@ -136,3 +136,13 @@ const TURN={left:-45,middle:0,right:45,'inside left':-45,'inside right':45,'outs
 export const arrow=way=>`<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(${TURN[way]} 12 12)" d="M12 21.500V4M4.500 11.500L12 4L19.500 11.500"/></svg>`;
 // how far a throw goes: one dot short, two medium, three long
 export const dots=n=>`<span class="dots" aria-hidden="true">${[1,2,3].map(i=>`<u class="${i<=n?'on':''}"></u>`).join('')}</span>`;
+
+// The field as your defense sees it: runs at the line up top, long throws nearest to you. Rows run, short, medium, long.
+// rows come in the offense's left to right, which is your right to left.
+const HOLD=v=>v>=2.5?'held':v<=-2.5?'open':'';
+export const coverage=rows=>`<span class="grid" aria-hidden="true">${rows.map(r=>[...r].reverse().map(v=>`<u class="${HOLD(v)}"></u>`).join('')).join('')}</span>`;
+export function shade(rows){
+  const Yc=[231,258,288,324,372],w=y=>225*(y-80)/148,x=(y,i)=>(195-w(y)+2*w(y)*i/3).toFixed(1);
+  return rows.map((r,j)=>[...r].reverse().map((v,i)=>{const c=HOLD(v),t=Yc[j]+1.5,b=Yc[j+1]-1.5;
+    return c?`<path d="M${x(t,i)} ${t}L${x(t,i+1)} ${t}L${x(b,i+1)} ${b}L${x(b,i)} ${b}Z" fill="${c==='held'?'#d5ffe0':'#ff2d12'}" opacity="${c==='held'?.5:.66}"/>`:''}).join('')).join('');
+}

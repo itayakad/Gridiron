@@ -113,6 +113,20 @@ export function outlook(M,play){
   for(const[p,q]of share(offenseWeights(M,M.step==='set'?play:null)))e-=q*value(M,rivalUnit(M),unit(M),p,M.rivalFormation,play);
   return e;
 }
+// How well a defensive call holds each spot on the field: rows run, short, medium, long; columns left, middle, right (the offense's).
+// Uses the plays they really have for that spot in this formation, or whoever would line up there.
+export const ROWS=['RUN','SHORT','MIDDLE','LONG'],COLUMNS=['left','middle','right'];
+const CENTER={Heavy:'TE2',Base:'WR3',Spread:'WR3'},CORNER={left:'LT',middle:'C',right:'RT'};
+function spots(form,type,col){
+  const ways=type==='RUN'?(col==='middle'?['inside left','inside right']:['outside '+col]):[col],real=options('off',form).filter(p=>p.type===type&&ways.includes(p.way));
+  if(real.length)return real;
+  if(type!=='RUN')return[{type,way:col,key:['QB',col==='left'?'WR1':col==='right'?'WR2':CENTER[form],CORNER[col]]}];
+  return ways.map(way=>({type,way,key:way==='inside left'?['RB','LG','C']:way==='inside right'?['RB','RG','C']:way==='outside left'?['RB','LT','WR1']:['RB','RT',form==='Spread'?'WR2':'TE1']}));
+}
+export function guards(M,call){
+  const o=M.teams.r.off,d=M.teams.u.def,form=M.yourBall?'Base':M.rivalFormation;
+  return ROWS.map(t=>COLUMNS.map(c=>{const l=spots(form,t,c);return-l.reduce((e,p)=>e+margin(o,d,p,form,call),0)/l.length}));
+}
 // What your defensive call handles best and worst, against everything they can run from this formation.
 export function coverage(M,call){
   const by={};for(const p of options('off',M.rivalFormation))(by[p.type]??=[]).push(margin(rivalUnit(M),unit(M),p,M.rivalFormation,call));

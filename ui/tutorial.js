@@ -35,13 +35,15 @@ export async function teach({scene,say,act,played,onResult}){
 
   scene('stop');
   await say("Touchdown! I'm Marge, and I run your <b>defense</b>. Here, they line up first. <b>Heavy offense</b> means big blockers, so expect a run.",'#look');
-  await act("Tap <b>Three Deep</b>. The word <b>front</b> means your safety comes up to help stop the run.",play('three-deep'));
-  await say("You can't see their play, so this shows everyone who can hurt you. The last row is their runner, and we've got him. Their receivers look better, but we're <b>betting on a run</b>.",'.legs3');
+  await say("On defense, each card shows <b>the field in front of you</b>. <b>Green</b> is covered. <b>Red</b> is open.",play('three-deep'));
+  await say("The top row is <b>runs</b>. Below it are short, medium and long throws, with long nearest to you. No call covers everything.",play('three-deep'));
+  await act("You expect a run, so you want <b>green on top</b>. Tap <b>Three Deep</b>.",play('three-deep'));
+  await say("Now the real field is colored in. That red behind you is a risk, but we're <b>betting on a run</b>.",'#scene');
   await act("Good enough. Tap <b>Ready</b>.",'#snap');await played();
 
   scene('pick');
   await say("Stuffed! Now it's 2nd and 13, and they're in <b>Spread</b>, with lots of receivers. They need a big pass.",['#look','#down']);
-  await act("Tap <b>Cover 4</b>. The word <b>deep</b> keeps your safety back to guard against it.",play('cover-4'));
+  await act("So now you want <b>green at the bottom</b>, against the long throw. Tap <b>Cover 4</b>.",play('cover-4'));
   await act("Tap <b>Ready</b>.",'#snap');await played();
 
   await say("Intercepted! That's the game: <b>pick, read, adjust</b>. I rigged this one, though. Real rivals study you, so mix up your calls.",null,'Finish');

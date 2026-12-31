@@ -2,7 +2,7 @@
 import {createMatch} from './match.js';
 import {defaultBook} from './teams.js';
 
-const THEM={off:{QB:82,RB:84,WR1:86,WR2:73,WR3:80,TE1:81,LT:83,LG:82,C:81,RG:78,RT:80,TE2:79,WR4:80},
+const THEM={off:{QB:82,RB:84,WR1:86,WR2:73,WR3:80,TE1:79,LT:83,LG:82,C:81,RG:78,RT:75,TE2:79,WR4:80},
   def:{EDGE1:72,EDGE2:85,DT1:73,DT2:87,LB1:83,LB2:83,LB3:82,CB1:92,CB2:84,S1:73,S2:72,DT3:84,CB3:83}};
 export const SCENES={
   run:   {yourBall:true, yard:40,down:1,dist:10,look:'cover-4',result:{won:true,yards:8}},

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,audibles,outlook,currentPlay,clockExpired,rankCalls,battles,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
+import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,audibles,outlook,currentPlay,clockExpired,rankCalls,battles,guards,ROWS,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
 import {OFF,DEF,HELP,FORMS,winProb,snap,foeOf,adjust,flagRisk} from '../src/rules.js';
 import {PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
 
@@ -146,6 +146,14 @@ test('your roster decides which plays are yours',()=>{
   const team=run=>{const t=createTeams();for(const p of t.u.off.men)p.ovr=/^(RB|LT|LG|C|RG|RT|TE)/.test(p.slot)===run?88:76;return t};
   const share=run=>{let r=0,n=0;for(let g=0;g<40;g++){const M=createMatch({teams:team(run)});while(!M.over){if(canKick(M)){kick(M);continue}const b=rankCalls(M)[0];if(M.yourBall){n++;r+=b.type==='RUN'}lineUp(M,b.id);snapBall(M)}}return r/n};
   const a=share(true),b=share(false);console.log(`best call is a run: power team ${pc(a)}, passing team ${pc(b)}`);assert.ok(a>b+.2);
+});
+test('the coverage grid tells the truth: green spots hold, red spots leak, and nothing covers it all',()=>{
+  const T={g:[0,0],r:[0,0]};
+  for(let g=0;g<120;g++){const M=createMatch({first:false});while(!M.over){if(canKick(M)){kick(M);continue}const id=any(plays(M)).id;lineUp(M,id);
+    if(M.yourBall){snapBall(M);continue}
+    const G=guards(M,currentPlay(M)),flat=G.flat();assert.equal(flat.length,12);const p=playById(M.look),v=G[ROWS.indexOf(p.type)][p.way.endsWith('left')?0:p.way.endsWith('right')?2:1],c=snapBall(M)[0],k=v>=2.5?'g':v<=-2.5?'r':null;if(k&&c.type==='CALL'){T[k][0]++;T[k][1]+=c.won}}}
+  const w=k=>T[k][1]/T[k][0];console.log(`they attack a green spot: you win ${pc(w('g'))}, a red one: ${pc(w('r'))}`);assert.ok(w('g')>w('r')+.25);
+  const M=createMatch({first:false});for(const p of PLAYS.filter(p=>p.side==='def'))assert.ok(guards(M,p).flat().some(v=>v<2.5),p.name);
 });
 test('leaning on one play stops working',()=>{
   let first=[0,0],later=[0,0];
