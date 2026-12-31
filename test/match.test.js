@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,fromFormation,outlook,currentPlay,clockExpired,rankCalls,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
-import {OFF,DEF,CHART,FORMS,fit} from '../src/rules.js';
+import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,fromFormation,outlook,currentPlay,clockExpired,rankCalls,read,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
+import {OFF,DEF,CHART,FORMS,fit,snap} from '../src/rules.js';
 import {PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
 
 const any=a=>a[Math.floor(Math.random()*a.length)];
@@ -17,7 +17,7 @@ function playGame(opts,policy,tally){
       // would another formation beat the look they are showing?
       const now=outlook(M,currentPlay(M)),fooled=M.yourBall?FORMS.off[M.formation].bulk:null;
       const alt=Object.keys(FORMS[side(M)]).filter(f=>f!==M.formation).map(f=>({f,e:outlook({...M,formation:f,audibled:true,fooled},fromFormation(playById(M.play),f))})).sort((a,b)=>b.e-a.e)[0];
-      if(alt.e>now+.03){assert.ok(audible(M,alt.f).length);if(tally)tally.audibles++}
+      if(alt.e>now+.06){assert.ok(audible(M,alt.f).length);if(tally)tally.audibles++}
     }
     if(tally){const x=playById(M.play);for(const k of[side(M)+' '+x.formation,x.type])tally.use[k]=(tally.use[k]??0)+1}
     assert.ok(snapBall(M).length);
@@ -55,7 +55,7 @@ test('size helps runs, speed helps passes',()=>{assert.ok(fit('RUN',1,0)>1&&fit(
 test('any play can be called, not just favorites',()=>{const M=createMatch({first:true});assert.ok(!M.book.off.includes('air-six'));assert.ok(lineUp(M,'air-six').length);assert.ok(snapBall(M).length)});
 test('tired players make a play worse',()=>{
   const M=createMatch({first:true,style:{off:'RUN',def:'ZONE'}}),e=()=>rankCalls(M).find(c=>c.id==='inside-zone').e,before=e();
-  player(unit(M),'RB').energy=20;assert.ok(e()<before-.02);
+  player(unit(M),'RB').energy=20;assert.ok(e()<before-.04);
 });
 test('each coordinator can be asked a few times',()=>{
   const M=createMatch({first:true});
@@ -96,6 +96,16 @@ test('the toss decides who opens, and the other team opens the second half',()=>
     for(let p=0;p<REGULATION;p++)if(p in order)assert.equal(order[p],(p%2===0)===(p<REGULATION/2?first:!first));
     assert.notEqual(M.you,M.rival);
   }
+});
+test('winning the snap always means a good result',()=>{
+  for(const o of OFF)for(const d of DEF)for(let i=0;i<500;i++){const r=snap({ovr:80},o,{ovr:80},d);assert.equal(r.won,r.roll<r.p);if(r.won)assert.ok(r.yards>=5&&!r.turnover&&!r.inc);else assert.ok(r.yards<=5)}
+});
+test('rivals are readable, and a right read usually works',()=>{
+  let top=0,hit=0,n=0;const B={1:[0,0],0:[0,0],'-1':[0,0]};
+  for(let g=0;g<800;g++){const M=createMatch();while(!M.over){if(canKick(M)){kick(M);continue}lineUp(M,any(plays(M)).id);const r=read(M),c=snapBall(M)[0];top+=r[0][1];hit+=r[0][0]===c.rivalType;n++;B[c.matchup][0]++;B[c.matchup][1]+=c.won}}
+  const w=k=>B[k][1]/B[k][0];
+  console.log(`top read ${pc(top/n)} (came true ${pc(hit/n)}) | win the snap: good matchup ${pc(w(1))}, even ${pc(w(0))}, bad ${pc(w(-1))}`);
+  assert.ok(Math.abs(top-hit)/n<.03&&hit/n>.48&&w(1)>.72&&w(-1)<.32);
 });
 test('balance',()=>{
   const t={energy:[],use:{},audibles:0,games:[]},r=rate({},random),s=rate({},spam),b=rate({},best),x=rate({},sharp,1200,t),z=rate({},scout);

@@ -1,7 +1,7 @@
 // The whole match as a state machine. Nothing here draws or waits:
 // every action changes the match and returns a list of events for the UI to play back.
 // A snap: lineUp with a play (the rivals react), then snapBall, with one audible allowed in between.
-import {OFF,DEF,CHART,FORMS,rnd,snap,winProb,fit,kickOdds,coachOdds,formWeights,pickWeighted,callWeights,effective,drain,rest,trick,COST,HIT,REST,BREATHER,CAUGHT,SHIFTS,HALFTIME} from './rules.js';
+import {OFF,DEF,CHART,FORMS,rnd,snap,winProb,worth,fit,kickOdds,coachOdds,formWeights,pickWeighted,callWeights,effective,drain,rest,trick,COST,HIT,REST,BREATHER,CAUGHT,SHIFTS,HALFTIME} from './rules.js';
 import {createTeams,PLAYS,playById,defaultBook} from './teams.js';
 
 export const QUARTERS=4,PER_QUARTER=2;           // possessions per quarter: one each
@@ -9,7 +9,7 @@ export const REGULATION=QUARTERS*PER_QUARTER;
 export const ASKS=3;                             // coach calls per game, for each coordinator
 
 export function createMatch({oc=75,dc=75,teams=createTeams(),book=defaultBook(),style,auto={off:false,def:false},first=Math.random()<.5}={}){ // first: you won the toss
-  const M={version:8,teams,book,oc,dc,auto:{...auto},style:style??{off:OFF[rnd(0,3)],def:DEF[rnd(0,3)]},
+  const M={version:9,teams,book,oc,dc,auto:{...auto},style:style??{off:OFF[rnd(0,3)],def:DEF[rnd(0,3)]},
     you:0,rival:0,possession:0,first,yourBall:first,yard:35,down:1,dist:10,
     step:'call',play:null,formation:'Base',rivalFormation:'Base',audibled:false,fooled:null,recent:[],asks:{off:ASKS,def:ASKS},driveSnaps:0,quarters:Array.from({length:QUARTERS},()=>[0,0]),advice:null,momentum:0,over:false,
     stats:{snaps:0,yards:0,superEffective:0}};
@@ -66,20 +66,26 @@ function rivalCalls(M,saw,rf){
   for(const p of list)out[p.id]=w[p.type]/list.filter(x=>x.type===p.type).length*(power(rivalUnit(M),p)/80)**7;
   return out;
 }
-function odds(M,play,f,rp,rf){
+// chance the offense wins the snap
+function chance(M,play,f,rp,rf){
   const you={ovr:power(unit(M),play)},them={ovr:power(rivalUnit(M),rp)},a=bulk(side(M),f),b=bulk(rivalSide(M),rf);
   if(M.yourBall){you.fit=fit(play.type,a,b);return winProb(you,play.type,them,rp.type)}
-  them.fit=fit(rp.type,b,a);return 1-winProb(them,rp.type,you,play.type);
+  them.fit=fit(rp.type,b,a);return winProb(them,rp.type,you,play.type);
 }
-// True chance your side wins the snap, against everything the rivals might do.
+// How good a call is for you, against everything the rivals might do.
 export function outlook(M,play){
   let e=0;const f=play.formation;
-  for(const[rf,p]of rivalForms(M,f))for(const[id,q]of share(rivalCalls(M,M.fooled??bulk(side(M),f),rf)))e+=p*q*odds(M,play,f,playById(id),rf);
-  if(M.yourBall){
-    if(M.dist<=3&&play.type==='RUN')e+=.04;
-    if(M.dist>=8&&M.down>=3)e+=play.type==='LONG'?.06:play.type==='MIDDLE'?.04:play.type==='RUN'?-.05:0;
+  for(const[rf,p]of rivalForms(M,f))for(const[id,q]of share(rivalCalls(M,M.fooled??bulk(side(M),f),rf))){
+    const rp=playById(id),v=worth(chance(M,play,f,rp,rf),(M.yourBall?play:rp).type,M.down,M.dist);
+    e+=p*q*(M.yourBall?v:-v);
   }
   return e;
+}
+// What they are likely to call, by type: [type, chance], most likely first. Sharper once both teams are lined up.
+export function read(M){
+  const f=M.formation,by={};
+  for(const[rf,p]of rivalForms(M,f))for(const[id,q]of share(rivalCalls(M,M.fooled??bulk(side(M),f),rf))){const t=playById(id).type;by[t]=(by[t]??0)+p*q}
+  return Object.entries(by).sort((a,b)=>b[1]-a[1]);
 }
 // Your favorites, best first. The coach works from the same list, so a balanced playbook helps him too.
 export function rankCalls(M,list=plays(M)){
@@ -146,9 +152,12 @@ export function snapBall(M){
   const res=snap(off?A:B,offPlay.type,off?B:A,defPlay.type),matchup=off?res.m:-res.m;
   M.recent=[...M.recent,play.type].slice(-3);
   if(matchup>0){M.stats.superEffective++;charge(M,18)}else if(matchup<0)charge(M,-10);
-  const ev=[{type:'CALL',play:play.name,playType:play.type,slots:play.key,rivalPlay:rp.name,rivalType:rp.type,rivalSlots:rp.key,matchup}];
+  const ev=[{type:'CALL',play:play.name,playType:play.type,slots:play.key,rivalPlay:rp.name,rivalType:rp.type,rivalSlots:rp.key,matchup,
+    // everything that went into the odds, from your point of view
+    formations:[M.formation,M.rivalFormation],size:off?Math.sign((A.fit??1)-1):-Math.sign((B.fit??1)-1),
+    ratings:[Math.round(A.ovr),Math.round(B.ovr)],chance:off?res.p:1-res.p,roll:off?res.roll:1-res.roll,won:res.won===off}];
   const you=off?carrier(u,play):leader(u,play),them=off?leader(r,rp):carrier(r,rp);
-  tire(M,play.key,rp.key,(res.yards>=4&&!res.turnover)===off);
+  tire(M,play.key,rp.key,res.won===off);
   return resolve(M,ev,res,off?you:them,off?them:you);
 }
 export function trickPlay(M){
@@ -189,7 +198,7 @@ function resolve(M,ev,res,runner,stopper){
   const yards=Math.min(res.yards,100-M.yard);
   M.yard+=yards;if(off)M.stats.yards+=yards;
   if(off?yards>=20:yards<=0)charge(M,off?15:7);
-  ev.push({type:'GAIN',yards,incomplete:!!res.inc,runner:runner.name,stopper:stopper.name,yard:M.yard,youWon:(yards>=4)===off});
+  ev.push({type:'GAIN',yards,incomplete:!!res.inc,runner:runner.name,stopper:stopper.name,yard:M.yard,youWon:(res.won??yards>=4)===off});
   if(M.yard>=100)return score(M,ev,off,7,'TD');
   if(M.yard<=0)return score(M,ev,!off,2,'SAFETY');
   M.dist-=yards;
