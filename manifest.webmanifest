@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Gridiron",
   "short_name": "Gridiron",
-  "description": "Turn-based football battles. Read the rival, call the play, beat the matchup.",
+  "description": "Turn-based football. Read the rival, call the play, beat the matchup.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

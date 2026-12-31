@@ -5,9 +5,9 @@ export async function teach({scene,say,act,played,onResult}){
   await say("Welcome, coach! I'm Ray, your offensive coordinator. Let's run a drive together.");
   await say("Every snap starts in the <b>huddle</b>. The numbers are player ratings. <b>Green</b> is good for you. <b>Red</b> is bad.",'#scene');
   await say("Look here. Their tackle is only a 73, and he lines up across from Pratt, your 90 guard. Let's run right at him.",[them('DT1'),you('LG')]);
-  await act("Tap <b>Inside Zone</b>. It's a run behind Pratt.",play('inside-zone'));
+  await act("Tap <b>Inside Zone</b>. The names on a run are the blockers you're running behind.",play('inside-zone'));
   await say("Now they line up, and this tells you how. <b>Tough to pass on</b> means they brought in an extra pass defender, so there's less muscle to stop a run.",'#look');
-  await say("These are your <b>three battles</b>: your player on the left, his man on the right. Win these and you'll probably win the snap.",'.legs3');
+  await say("These are your <b>three matchups</b>: your player on the left, his man on the right. Win these and you'll probably win the snap.",'.legs3');
   onResult(async()=>{
     await say("This is the call they were hiding. You never see it until the snap.",'.yours');
     await say("And this is your chance to win the snap. The ball landed in the <b>blue</b>, so you won it.",'.odds');
@@ -15,11 +15,11 @@ export async function teach({scene,say,act,played,onResult}){
   await act("All green. <b>Snap it!</b>",'#snap');await played();
 
   scene('double');
-  await act("8 yards! Now let's throw to Rollins, your best receiver. Tap <b>Slants</b>.",play('slants'));
-  await say("Uh oh. <b>Doubling Rollins</b> means their safety slid over to help cover him.",['#look',them('S1')]);
-  await say("Now that battle is red. But when they double one side, the <b>other side is open</b>. That's where Vale is.",[you('WR1'),them('CB1'),you('WR4')]);
+  await act("8 yards! Now a pass. The names show <b>who it goes to</b>, and the arrows show his side. Rollins is your best receiver, so tap <b>Slants</b>.",play('slants'));
+  await say("Uh oh. The <b>red D</b> means Rollins is double-teamed. Their safety slid over to help cover him.",[you('WR1'),them('S1')]);
+  await say("But that safety can't be in two places. When they double one side, the <b>other side is open</b>.",'#look');
   await act("You can change the play once before the snap. Tap <b>Audible</b>.",'#audible');
-  await act("<b>PA Crossers</b> goes to Vale. An audible keeps the same players on the field.",play('pa-crossers'));
+  await act("Look for an arrow pointing to the open side. <b>PA Crossers</b> goes to Vale, on the right.",play('pa-crossers'));
   await say("That took <b>5 seconds</b> off the play clock. Do it too late and you risk a flag.",'#clock');
   await act("Much better. <b>Snap it!</b>",'#snap');await played();
 

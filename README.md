@@ -1,10 +1,10 @@
-# Gridiron battle
+# Gridiron
 
-Turn-based football. Every play is three one-on-one battles: your players against whoever lines up across from them. Pick a play in the huddle, which brings on its players and commits you. The defense lines up once in answer, and you see the battles but not their actual call. Then snap, or audible to another favorite the same players can run. Rivals study what you lean on and prepare for it. Eleven a side, from a 26-player roster across twelve positions, with 24 plays a side and nine favorites. Players tire as you use them and lose rating points. You have 30 seconds a snap. An audible takes 5 of them, and rushing one risks a flag. Mismatches build momentum for a trick play, each coordinator can be asked three times a game, and either side of the ball can run on Auto. A coin toss decides who opens, then four quarters with one drive each per quarter.
+Turn-based football. Every play is three one-on-one matchups: your players against whoever lines up across from them. Pick a play in the huddle, which brings on its players and commits you. The defense lines up once in answer, and you see the matchups but not their actual call. Then snap, or audible to another favorite the same players can run. Rivals study what you lean on and prepare for it. Eleven a side, from a 26-player roster across twelve positions, with 24 plays a side and nine favorites. Players tire as you use them and lose rating points. You have 30 seconds a snap. An audible takes 5 of them, and rushing one risks a flag. Mismatches build momentum for a trick play, each coordinator can be asked three times a game, and either side of the ball can run on Auto. A coin toss decides who opens, then four quarters with one drive each per quarter.
 
 ## Layout
 
-- `src/rules.js` Pure math: who faces whom, what the lineup and the call do to each battle, win odds, yardage.
+- `src/rules.js` Pure math: who faces whom, what the lineup and the call do to each matchup, win odds, yardage.
 - `src/teams.js` Rosters, plays and display names.
 - `src/match.js` The match as a state machine. Actions return a list of events (`CALL`, `GAIN`, `TURNOVER`, `SCORE`...) for a UI to play back. It draws nothing and never waits.
 - `ui/art.js` Toy league players, coaches and stadium, drawn as SVG. Player positions live here too.

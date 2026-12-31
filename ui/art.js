@@ -63,6 +63,15 @@ export function badge(team,sd,slot,help,n,tone='even',label=''){
   const p=place(team,sd,slot,help),[f,t]=TINT[tone],w=label?label.length*8+27:28;
   return`<g transform="translate(${p.x.toFixed(1)} ${(p.y-26*p.k).toFixed(1)})"><rect x="${-w/2}" y="-10" width="${w}" height="20" rx="8" fill="${f}" stroke="${INK}" stroke-width="1.500"/><text y="${label?5:6}" font-size="${label?14:17}" text-anchor="middle" fill="${t}">${label?label+' ':''}${n}</text></g>`;
 }
+// a red D on whoever is being double-teamed
+export function doubled(team,sd,slot,help){
+  const p=place(team,sd,slot,help);
+  return`<g transform="translate(${(p.x+19*p.k).toFixed(1)} ${(p.y-76*p.k).toFixed(1)})"><circle r="10.500" fill="#d3200c" stroke="#fff" stroke-width="2.500"/><text y="5.500" font-size="15" text-anchor="middle" fill="#fff">D</text></g>`;
+}
+export function label(team,sd,slot,help,name){
+  const p=place(team,sd,slot,help);
+  return`<text x="${p.x}" y="${(p.y+17).toFixed(1)}" font-size="13" text-anchor="middle" fill="#fff" stroke="${INK}" stroke-width="3.500" paint-order="stroke" stroke-linejoin="round">${name}</text>`;
+}
 export function link(sd,you,them,help,tone){
   const a=place('you',sd,you,sd==='def'?help:''),b=place('rival',sd==='off'?'def':'off',them,sd==='off'?help:'');
   return`<path d="M${a.x} ${(a.y-46*a.k).toFixed(1)}L${b.x} ${(b.y-10).toFixed(1)}" stroke="${INK}" stroke-width="7" stroke-linecap="round" opacity=".5"/><path d="M${a.x} ${(a.y-46*a.k).toFixed(1)}L${b.x} ${(b.y-10).toFixed(1)}" stroke="${TINT[tone][0]}" stroke-width="3.500" stroke-linecap="round"/>`;

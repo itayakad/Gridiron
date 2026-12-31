@@ -53,8 +53,10 @@ export function foeOf(slot,type,form){
 // Rating points a defender gains or loses for the job he is stuck with.
 const JOB={catch:{WR:{LB:-9,S:-4},TE:{CB:-3,LB:-1},RB:{S:1}},block:{OL:{},TE:{CB:-9,S:-6},WR:{LB:4,S:1}},carry:{RB:{S:-3}}};
 const group=slot=>/^(LT|LG|C|RG|RT)$/.test(slot)?'OL':slot.replace(/\d/,'');
-const LEFT=['WR1','WR3','TE2'],RIGHT=['WR2','WR4','TE1'];
-// The free safety is the visible tell. deep: he sits back. box: he comes up to stop the run. left / right: he doubles that side.
+export const LEFT=['WR1','WR3','TE2'],RIGHT=['WR2','WR4','TE1'];
+// A double takes away one receiver. Nobody is left to help on the far side of the field.
+export const DOUBLED={left:'WR1',right:'WR2'};
+// The free safety is the visible tell. deep: he sits back. box: he comes up to stop the run. left / right: he doubles the receiver on that side.
 export const HELP=['deep','box','left','right'];
 export const frontOf=(form,help)=>FORMS.def[form].front+(help==='box'?1:0);
 // d is what the offense knows of the defense: {formation,help}, plus {type,key} once the call is revealed.
@@ -68,7 +70,7 @@ export function adjust(slot,foe,type,offForm,d,why){
     const long=type==='LONG',mid=type==='MIDDLE';
     if(d.help==='deep')add(long?5:mid?1:-1,'help');
     if(d.help==='box')add(long?-7:mid?-4:-1,'help');
-    if(kind==='catch'&&(d.help==='left'||d.help==='right')){const mine=d.help==='left'?LEFT:RIGHT;add(mine.includes(slot)?7:slot==='RB'?-1:-4,'help')}
+    if(kind==='catch'&&DOUBLED[d.help])add(slot===DOUBLED[d.help]?7:(d.help==='left'?RIGHT:LEFT).includes(slot)?-4:0,'help')
   }
   if(d.type){
     const c={ZONE:{carry:-1,block:-2,protect:-5,catch:type==='SHORT'?1:3,read:2},

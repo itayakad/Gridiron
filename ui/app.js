@@ -1,6 +1,6 @@
 // Draws the match and plays back its events. All rules live in src/.
 import * as Art from './art.js';
-import {OFF,DEF,FORMS,effective,coachOdds,PLAY_CLOCK,AUDIBLE_COST,flagRisk} from '../src/rules.js';
+import {OFF,DEF,FORMS,effective,coachOdds,PLAY_CLOCK,AUDIBLE_COST,flagRisk,LEFT,RIGHT,DOUBLED} from '../src/rules.js';
 import {NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
 import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,rating,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,battles,coverage,numbers,lookOf,audible,canAudible,currentPlay,audibles,clockExpired,quarter,isOvertime,ASKS} from '../src/match.js';
 
@@ -29,7 +29,7 @@ const onField=(sd,name)=>{const f=FORMS[sd][name];return SLOTS[sd].filter(s=>SUB
 const huddled=()=>V.step==='call'&&!(busy&&V!==M)&&!V.over;
 const helps=()=>{if(huddled())return['huddle',V.yourBall?'huddle':''];const h=lookOf(V).help;return V.yourBall?['',h]:[V.step==='set'?h:'deep','']};
 const squad11=(mineTeam)=>{const sd=mineTeam?side(V):rivalSide(V),h=helps()[mineTeam?0:1];return h==='huddle'?SLOTS[sd]:onField(sd,mineTeam?V.formation:V.rivalFormation)};
-// Ratings on jerseys. Before a call: every rival, soft spots in green and stars in red. After: your battles.
+// Ratings on jerseys. Before a call: every rival, soft spots in green and stars in red. After: your matchups.
 const tone=n=>n>=3?'up':n<=-3?'dn':'even';
 function scoutThem(){
   const[a,b]=helps(),all=(team,u,sd,h)=>squad11(team==='you').map(s=>{const p=player(u,s),n=Math.round(effective(p)),k=team==='you'?(n>=88?'up':n<=76?'dn':'even'):n<=76?'up':n>=90?'dn':'even';return Art.badge(team,sd,s,h,n,k,h==='huddle'?p.pos.replace('EDGE','E'):'')}).join('');
@@ -38,7 +38,10 @@ function scoutThem(){
 function showBattles(legs){
   const[a,b]=helps();
   $('links').innerHTML=legs.map(l=>Art.link(side(V),l.you.slot,l.them.slot,a||b,tone(l.edge))).join('');
-  $('marks').innerHTML=legs.map(l=>Art.badge('you',side(V),l.you.slot,a,l.you.n,tone(l.edge))+Art.badge('rival',rivalSide(V),l.them.slot,b,l.them.n,tone(l.edge))).join('');
+  $('marks').innerHTML=legs.map(l=>Art.badge('you',side(V),l.you.slot,a,l.you.n,tone(l.edge))+Art.badge('rival',rivalSide(V),l.them.slot,b,l.them.n,tone(l.edge))).join('')
+    // name the players the ball can go to, and mark a double wherever it is
+    +(V.yourBall?legs.filter(l=>l.kind==='catch'||l.kind==='carry').map(l=>Art.label('you','off',l.you.slot,a,last(l.you.name))).join(''):'')
+    +(doubledSlot()?Art.doubled(V.yourBall?'you':'rival','off',doubledSlot(),''):'');
 }
 const hideMarks=()=>{$('links').innerHTML=$('marks').innerHTML=''};
 // On defense you don't know their play, so you see how your call covers everyone who can hurt you.
@@ -75,7 +78,18 @@ function moveTo(to,l,f){
 }
 const PLAIN={Stacked:'Tough to run on',Base:'Balanced defense',Nickel:'Tough to pass on'};
 const where=h=>({deep:'safety deep',box:'safety up front'})[h]??`doubling ${last(player(M.teams.u.off,h==='left'?'WR1':'WR2').name)}`;
-const does=p=>p.side==='off'?NAME[p.type]:({deep:`${BAR[p.type]}, deep`,box:`${BAR[p.type]}, front`})[p.help]??`${BAR[p.type]}, ${last(player(M.teams.r.off,p.help==='left'?'WR1':'WR2').name)}`;
+// who a play leans on: the receivers it goes to, with the side they line up on, or the blockers it runs behind
+const doubledSlot=()=>V.step==='set'?DOUBLED[lookOf(V).help]:null; // on the offense, whoever has it
+const DBL='<i class="dbl">D</i>';
+function goes(p,plain=false){
+  if(p.side==='def'){const w=p.help==='deep'?'Safety deep':p.help==='box'?'Safety front':`Doubles ${last(player(M.teams.r.off,DOUBLED[p.help]).name)}`;return w}
+  const o=M.teams.u.off,keys=p.key.filter(k=>p.type==='RUN'?k!=='RB':/^(WR|TE|RB)/.test(k)),name=k=>last(player(o,k).name),at=k=>LEFT.includes(k)?0:RIGHT.includes(k)?2:1;
+  keys.sort((a,b)=>at(a)-at(b));
+  if(plain)return(p.type==='RUN'?'behind ':'to ')+keys.map(name).join(' and ');
+  if(p.type==='RUN')return keys.map(name).join(', ');
+  const d=V.yourBall&&doubledSlot();
+  return keys.map(k=>`<span class="to">${k===d?DBL:at(k)===0?'<i class="lt"></i>':''}${name(k)}${k!==d&&at(k)===2?'<i class="rt"></i>':''}</span>`).join(' ');
+}
 function draw(){
   $('you').textContent=V.you;$('rival').textContent=V.rival;
   if(started){
@@ -85,19 +99,20 @@ function draw(){
     const has=V.over||tossing?null:V.yourBall;$('youball').classList.toggle('on',has===true);$('rivalball').classList.toggle('on',has===false);
     if(tossing){$('down').textContent='Coin toss';$('drive').textContent='Winner gets the ball first'}
     const lately=V.seen[rivalSide(V)].map(x=>FORMS.def[x]?x:BAR[x]).join(', ');
-    $('look').innerHTML=V.over||tossing?'':V.yourBall?(huddled()?`<b class="d">Huddle</b>${lately?`They showed ${lately}`:'Pick a play'}`:`<b class="d">${V.rivalFormation}, ${where(lookOf(V).help)}</b>${PLAIN[V.rivalFormation]}`):`<b class="d">${V.rivalFormation} offense</b>${lately?`They ran ${lately}`.replace('They ran','Last calls:'):''}`;
+    $('look').innerHTML=V.over||tossing?'':V.yourBall?(huddled()?`<b class="d">Huddle</b>${lately?`They showed ${lately}`:'Pick a play'}`:`<b class="d">${V.rivalFormation}, ${where(lookOf(V).help)}</b>${PLAIN[V.rivalFormation]}${{left:', right side open',right:', left side open'}[lookOf(V).help]??''}`):`<b class="d">${V.rivalFormation} offense</b>${lately?`They ran ${lately}`.replace('They ran','Last calls:'):''}`;
   }
   $('help').hidden=V.over;
   drawTeams();drawBars();if(!started||tossing||V.over||busy)hideMarks();else if(V.step==='call')scoutThem();
   drawBall();drawMain();drawBar();drawClock();
 }
 const card=(p,u,off)=>{const legs=p.key.map(k=>player(u,k));
-  return`<button class="play ${V.advice?.id===p.id?'tip':''}" data-play="${p.id}" style="--t:var(--${p.type})" ${off?'disabled':''} aria-label="${p.name}, ${does(p)}, from ${p.formation}. ${legs.map(x=>`${POSITION[x.pos]} ${Math.round(x.energy)} percent energy`).join(', ')}"><b class="d">${p.name}</b><span>${does(p)}<br>${p.formation}</span>${energyLegs(legs)}</button>`};
-const rows=(legs,type)=>`<div class="legs3">${legs.map(l=>`<div class="${tone(l.edge)}"><span>${last(l.you.name)}</span><b class="d">${l.you.n}</b><small>${reason(l,type)}</small><b class="d">${l.them.n}</b><span>${last(l.them.name)}</span></div>`).join('')}</div>`;
+  return`<button class="play ${V.advice?.id===p.id?'tip':''}" data-play="${p.id}" style="--t:var(--${p.type})" ${off?'disabled':''} aria-label="${p.name}, ${NAME[p.type]} ${goes(p,true)}, from ${p.formation}. ${legs.map(x=>`${POSITION[x.pos]} ${Math.round(x.energy)} percent energy`).join(', ')}"><b class="d">${p.name}</b><span>${BAR[p.type]}, ${p.formation}<br><em>${goes(p)}</em></span>${energyLegs(legs)}</button>`};
+const nm=(p,offense)=>last(p.name)+(offense&&p.slot===doubledSlot()?DBL:'');
+const rows=(legs,type)=>`<div class="legs3">${legs.map(l=>`<div class="${tone(l.edge)}"><span>${nm(l.you,V.yourBall)}</span><b class="d">${l.you.n}</b><small>${reason(l,type)}</small><b class="d">${l.them.n}</b><span>${nm(l.them,!V.yourBall)}</span></div>`).join('')}</div>`;
 // at the line: your call and every battle it sets up
 function linePanel(){
   const p=currentPlay(V),[us,them]=V.yourBall?numbers(p.formation,lookOf(V)):numbers(V.rivalFormation,p),f=V.yourBall?[us,'blockers',them,'defenders']:[them,'defenders',us,'blockers'];
-  return`<div class="line"><div class="call mine"><b class="d">${p.name}</b><span>${does(p)}, ${p.formation}</span></div>${rows(V.yourBall?battles(V):threats(),V.yourBall?null:p.type)}${V.yourBall&&p.type!=='RUN'?'':`<p>Up front: ${f[0]} ${f[1]} against ${f[2]} ${f[3]}</p>`}</div>`;
+  return`<div class="line"><div class="call mine"><b class="d">${p.name}</b><span>${NAME[p.type]}, ${p.formation}${p.side==='def'?`<br>${goes(p)}`:''}</span></div>${rows(V.yourBall?battles(V):threats(),V.yourBall?null:p.type)}${V.yourBall&&p.type!=='RUN'?'':`<p>Up front: ${f[0]} ${f[1]} against ${f[2]} ${f[3]}</p>`}</div>`;
 }
 function drawMain(){
   const el=$('main');el.className='';
@@ -178,7 +193,7 @@ const SHOW={
     const el=$('main'),show=q=>el.querySelectorAll(q).forEach(x=>x.classList.remove('late'));el.className='';el.innerHTML=clashPanel(e);
     say(V.yourBall?'What did they call?':'What are they running?');await pause(500);if(id!==run)return;
     show('.call');mark('rival',theirs,'key');say(`${V.yourBall?"They're in":'They call'} ${ONE[e.rivalType]}!`);await pause(600);if(id!==run)return;
-    show('.legs3');showBattles(e.legs);say(e.numbers?`${V.yourBall?`${e.numbers[0]} blockers against ${e.numbers[1]} up front.`:`${e.numbers[1]} up front against ${e.numbers[0]} blockers.`}`:'Here are the battles.');
+    show('.legs3');showBattles(e.legs);say(e.numbers?`${V.yourBall?`${e.numbers[0]} blockers against ${e.numbers[1]} up front.`:`${e.numbers[1]} up front against ${e.numbers[0]} blockers.`}`:'Here are the matchups.');
     if(Math.abs(e.edge)>=4)pop(e.edge>0?'Mismatch!':'Bad spot',e.edge>0?'good':'bad');await pause(1000);if(id!==run)return;
     show('.odds');await pause(250);if(id!==run)return;
     el.querySelector('.track u').style.left=`${Math.max(2,Math.min(98,e.roll*100))}%`;await pause(800)},
@@ -291,10 +306,11 @@ function guide(){
   browsing=false;const inGame=started&&!M.over;
   $('sheet').innerHTML=`${inGame?`<h2>Paused</h2><div class="pause"><button class="d" data-close>Keep playing</button><button class="d" data-home>Save and go home</button></div>`:''}<h2>${inGame?'How to win':'How to play'}</h2>${inGame?'':'<button class="lesson d" data-lesson>Play the tutorial</button>'}
   <p><b>1. Huddle.</b> Pick a play before you see how they'll line up. Go on your best players, their soft spots, the down and what they've been showing you. Green ratings are in your favor.</p>
-  <p><b>2. They line up.</b> Your play brings on its players, and the defense answers once. Now you see your three battles: each of your players against the man across from him.</p>
-  <p><b>3. Snap or audible.</b> Like the battles? Snap it. If not, audible once to another favorite the same players can run.</p>
+  <p><b>2. They line up.</b> Your play brings on its players, and the defense answers once. Now you see your three matchups: each of your players against the man across from him.</p>
+  <p><b>3. Snap or audible.</b> Like the matchups? Snap it. If not, audible once to another favorite the same players can run.</p>
   <p><b>Formations:</b> a linebacker can't keep up with a receiver. A cornerback can't stop a big tight end's block. More blockers than defenders up front helps a run.</p>
-  <p><b>Their safety</b> is the tell. Up front, he stops the run but leaves deep passes open. Over a receiver, he doubles that side and leaves the other alone.</p>
+  <p><b>Their safety</b> is the tell. Up front, he stops the run but leaves deep passes open. A <b>red D</b> marks a receiver he's doubling. Leave him alone and throw to the other side.</p>
+  <p><b>Play cards</b> show who a play goes to, with an arrow for his side of the field. On a run, they show who you're running behind.</p>
   <p><b>The surprise:</b> you never see their actual call. A blitz overwhelms your line but leaves receivers alone. Zone covers receivers but gives your passer time. Man follows everyone. A zone blitz stuffs runs but gives up short passes.</p>
   <p><b>They study you.</b> Lean on one play or one player and they prepare for it.</p>
   <p><b>Defense:</b> they line up first, then you make your call. Their quarterback may audible when he sees it. You can answer with an audible of your own.</p>
@@ -331,7 +347,7 @@ function playbook(sd=shelf,note=''){
   $('sheet').innerHTML=`<div class="head"><h2>${live?'All plays':'Your playbook'}</h2>${live?`<span id="sheetclock" class="d">${Math.ceil(clock)}</span>`:''}</div>
   ${live?'':`<div class="tabs">${['off','def'].map(k=>`<button class="d" data-shelf="${k}" aria-pressed="${k===sd}">${k==='off'?'Offense':'Defense'}</button>`).join('')}</div>`}
   <p class="count">${note||`${fav.length} of ${FAVORITES} favorites. Tap a star to change them${live?', or a play to call it':''}.`}</p>
-  ${(sd==='off'?OFF:DEF).map(t=>`<h3>${NAME[t]}</h3><div class="shelf">${PLAYS.filter(p=>p.side===sd&&p.type===t).map(p=>`<div style="--t:var(--${t})"><button class="pick" data-pick="${p.id}" ${live?'':'disabled'}><b class="d">${p.name}</b><span>${p.formation}, ${rating(u,p)}${sd==='def'?`<br>${does(p).split(', ')[1]}`:''}</span>${energyLegs(p.key.map(k=>player(u,k)))}</button><button class="star" data-star="${p.id}" aria-pressed="${fav.includes(p.id)}" aria-label="Favorite ${p.name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.900 6.200 6.700.8-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg></button></div>`).join('')}</div>`).join('')}<button class="close d" data-close>Done</button>`;
+  ${(sd==='off'?OFF:DEF).map(t=>`<h3>${NAME[t]}</h3><div class="shelf">${PLAYS.filter(p=>p.side===sd&&p.type===t).map(p=>`<div style="--t:var(--${t})"><button class="pick" data-pick="${p.id}" ${live?'':'disabled'}><b class="d">${p.name}</b><span>${p.formation}, ${rating(u,p)}<br>${goes(p)}</span>${energyLegs(p.key.map(k=>player(u,k)))}</button><button class="star" data-star="${p.id}" aria-pressed="${fav.includes(p.id)}" aria-label="Favorite ${p.name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.900 6.200 6.700.8-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg></button></div>`).join('')}</div>`).join('')}<button class="close d" data-close>Done</button>`;
   if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=y;
 }
 function star(id){
