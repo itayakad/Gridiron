@@ -3,6 +3,7 @@
 // A snap: pick a play in the huddle (lineUp commits you), the other side lines up once, then snapBall.
 // At the line you may audible once, to another play your players on the field can run.
 import {FORMS,rnd,snap,winProb,PLAY_CLOCK,worth,adjust,foeOf,kindOf,frontOf,kickOdds,coachOdds,pickWeighted,effective,drain,rest,trick,COST,HIT,REST,BREATHER,flagRisk,SHIFT,THEIR_AUDIBLE,HALFTIME} from './rules.js';
+import {skill} from './players.js';
 import {createTeams,PLAYS,playById,defaultBook,target} from './teams.js';
 
 export const QUARTERS=4,PER_QUARTER=2;           // possessions per quarter: one each
@@ -10,7 +11,7 @@ export const REGULATION=QUARTERS*PER_QUARTER;
 export const ASKS=3;                             // coach calls per game, for each coordinator
 
 export function createMatch({oc=75,dc=75,teams=createTeams(),book=defaultBook(),auto={off:false,def:false},first=Math.random()<.5}={}){ // first: you won the toss
-  const M={version:11,teams,book,oc,dc,auto:{...auto},
+  const M={version:12,teams,book,oc,dc,auto:{...auto},
     you:0,rival:0,possession:0,first,yourBall:first,yard:35,down:1,dist:10,
     step:'call',play:null,formation:'Base',rivalFormation:'Base',audibled:false,rushed:0,look:null,tape:{off:[],def:[]},seen:{off:[],def:[]},asks:{off:ASKS,def:ASKS},driveSnaps:0,quarters:Array.from({length:QUARTERS},()=>[0,0]),advice:null,momentum:0,over:false,
     stats:{snaps:0,yards:0,mismatches:0}};
@@ -48,7 +49,7 @@ export const canTrick=M=>!M.over&&M.momentum>=100&&M.step==='call';
 const bySlot=(u,slot)=>{for(const p of u.men)if(p.slot===slot)return p};
 // average advantage of the offense across its three battles
 function margin(o,d,play,form,look){
-  let e=0;for(const k of play.key){const f=foeOf(k,play.type,look.formation,play.way);e+=effective(bySlot(o,k))-effective(bySlot(d,f))-adjust(k,f,play.type,form,look,play.way)}
+  let e=0;for(const k of play.key){const f=foeOf(k,play.type,look.formation,play.way);const a=bySlot(o,k),b=bySlot(d,f);e+=effective(a,skill(a.pos,play.type,play.way))-effective(b,skill(b.pos,play.type,play.way))-adjust(k,f,play.type,form,look,play.way)}
   return e/play.key.length;
 }
 // The same battles, spelled out from your point of view. look without a type is only what you can see before the snap.
@@ -56,7 +57,7 @@ export function battles(M,play=currentPlay(M),look=lookOf(M)){
   const mine=M.yourBall,o=mine?unit(M):rivalUnit(M),d=mine?rivalUnit(M):unit(M),form=mine?play.formation:M.rivalFormation;
   return play.key.map(k=>{
     const f=foeOf(k,play.type,look.formation,play.way),why=[],add=adjust(k,f,play.type,form,look,play.way,why),a=bySlot(o,k),b=bySlot(d,f);
-    const A={slot:k,name:a.name,pos:a.pos,n:Math.round(effective(a))},B={slot:f,name:b.name,pos:b.pos,n:Math.min(99,Math.round(effective(b)+add))};
+    const A={slot:k,name:a.name,pos:a.pos,n:Math.round(effective(a,skill(a.pos,play.type,play.way)))},B={slot:f,name:b.name,pos:b.pos,n:Math.min(99,Math.round(effective(b,skill(b.pos,play.type,play.way))+add))};
     const edge=mine?A.n-B.n:B.n-A.n,
       // the biggest reason that points the way the battle leans
       top=why.filter(w=>Math.abs(w[0])>=3&&(Math.abs(edge)<3||(w[0]<0)===mine===(edge>0))).sort((x,y)=>Math.abs(y[0])-Math.abs(x[0]))[0];

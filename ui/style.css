@@ -114,8 +114,8 @@ dialog{border:0;border-radius:20px;background:#fff;color:var(--ink);color-scheme
 dialog::backdrop{background:#071a30d0}dialog h2{font-size:30px;line-height:1;margin:0 0 8px}dialog h3 small{font:600 15px Nunito,sans-serif}dialog h3{font-size:23px;line-height:1;margin:18px 0 8px}dialog p{margin:0 0 10px}
 .oc{display:flex;align-items:center;gap:10px;background:#e8eefc;border-radius:14px;padding:10px;font-size:14px}.oc svg{width:46px;flex:none}.oc span{flex:1}.oc b{display:block;font-size:17px}
 .oc div{display:flex;gap:4px}.oc button{width:44px;height:44px;border-radius:12px;background:#fff}.oc [aria-pressed=true]{background:var(--gold)}
-.men{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin:10px 0}.men div{background:#dff3e6;border-radius:12px;padding:8px 3px;text-align:center;font-size:14px;line-height:1.1}
-.men svg{height:58px;display:block;margin:auto}.men .d{font-size:21px}
+.men{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin:10px 0}.men button{color:inherit;background:#dff3e6;border-radius:12px;padding:8px 3px;text-align:center;font-size:14px;line-height:1.1}
+.men button:active{transform:scale(.96)}.men svg{height:58px;display:block;margin:auto}.men .d{font-size:21px}
 .pr{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:5px 0;font-size:15px}.pr small{display:block;font-size:14px}.pr .d{font-size:20px}
 .tag{color:#fff;border-radius:9px;padding:4px 9px;font-size:14px;text-align:center;min-width:92px}
 .chart{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:12px}.chart .tag{min-width:0}
@@ -133,6 +133,13 @@ dialog::backdrop{background:#071a30d0}dialog h2{font-size:30px;line-height:1;mar
 .lesson{width:100%;height:54px;border-radius:14px;background:var(--gold);color:var(--ink);font-size:21px;margin:0 0 14px}
 .pick{display:flex;flex-direction:column;justify-content:flex-start}.pick .legs{margin-top:auto}.pick b+span{margin-bottom:5px}
 .hush{animation:in .2s .6s both}
+.back{background:none;height:44px;padding:0 10px 0 22px;margin:-8px 0 2px -4px;font-size:16px;color:#2458e6;position:relative}.back::before{content:'';position:absolute;left:8px;top:17px;width:9px;height:9px;border:solid;border-width:0 0 3px 3px;transform:rotate(45deg)}
+.hero{display:flex;align-items:flex-end;gap:12px;background:linear-gradient(#37bd66 0 78%,#2fae5c 78%);border-radius:18px;padding:14px 14px 0;color:#fff;position:relative;overflow:hidden}.hero svg{width:104px;height:150px;flex:none;margin-bottom:-14px}.hero>div{flex:1;padding:46px 0 16px}.hero h2{margin:0;line-height:1}.hero p{margin:4px 0 0;font-size:16px}.hero .kind{display:inline-block;background:#0f2a4a;border-radius:9px;padding:3px 9px;font-size:15px;margin-top:8px}.hero .ovr{position:absolute;top:12px;right:12px;color:var(--ink)}
+.spot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0}.spot small{display:block;font-size:14px;color:#4a5878}.spot b{font-size:18px}.spot button{height:46px;border-radius:14px;background:var(--gold);color:var(--ink);font-size:18px;padding:0 16px}
+.stats{display:grid;gap:12px;background:#e8eefc;border-radius:16px;padding:14px}.stat{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:end}.stat span{line-height:1.15}.stat small{display:block;font-size:14px;color:#4a5878}.stat span b{font-size:17px}.stat>b{font-size:27px;font-weight:400;line-height:1}.stat i{grid-column:1/-1;height:12px;border-radius:6px;background:#c3d0ea;overflow:hidden}.stat u{display:block;height:100%;border-radius:6px;background:#2458e6}.stat .hi{background:#1f8f4a}.stat .lo{background:#e0452a}
+.career{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;font-size:14px;background:#e8eefc;border-radius:16px;padding:12px 4px}.career b{display:block;font-size:26px;font-weight:400;line-height:1.1}
+.mate{display:flex;align-items:center;gap:12px;width:100%;background:#e8eefc;color:inherit;border-radius:16px;padding:8px 14px;margin:0 0 8px;text-align:left;font-size:15px;line-height:1.25}.mate svg{width:46px;height:66px;flex:none}.mate span{flex:1}.mate span b{display:block;font-size:18px}.mate>b{font-size:28px;font-weight:400}
+.pick em{font-style:normal;color:var(--gold)}
 /* On iPhone, an installed app measures 100% without the status bar and leaves a gap at the bottom. iOS also blurs the top edge, so keep the score clear of it. */
 @media(display-mode:standalone){html,body,#game,#home{height:100vh}#game{padding-top:calc(env(safe-area-inset-top)*1.4)}}
 @media(max-width:374px){.play em{font-size:12px;letter-spacing:-.3px}.play{padding-inline:8px 5px}}

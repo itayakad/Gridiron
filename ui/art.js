@@ -53,9 +53,10 @@ export function place(team,sd,slot,help){
   const[x,y]=sd==='def'?move||FAR[slot]:[390-SPOT.off[slot][0],-SPOT.off[slot][1]*.55];
   return{x:195+(x-195)*.94,y:204+y,k:.6+y*.0022};
 }
-const player=(team,sd,slot,help)=>{const p=place(team,sd,slot,help);
-  return`<g class="p ${team}" data-s="${slot}" transform="translate(${p.x} ${p.y}) scale(${p.k.toFixed(3)})">${el(0,1,25,6,'#0b3b22','opacity=".45"')}<ellipse class="ring" cy="1" rx="31" ry="10" fill="none" stroke-width="5"/><g class="b">${figure(slot,team,help==='huddle'?turned(sd,slot):team==='you')}</g></g>`};
-export const players=(team,sd,slots,help)=>slots.map(s=>[place(team,sd,s,help).y,player(team,sd,s,help)]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('');
+const player=(team,sd,slot,help,home)=>{const p=place(team,sd,slot,help);
+  return`<g class="p ${team}" data-s="${slot}" transform="translate(${p.x} ${p.y}) scale(${p.k.toFixed(3)})">${el(0,1,25,6,'#0b3b22','opacity=".45"')}<ellipse class="ring" cy="1" rx="31" ry="10" fill="none" stroke-width="5"/><g class="b">${figure(home,team,help==='huddle'?turned(sd,slot):team==='you')}</g></g>`};
+// home: whose number and face a slot wears, after any swaps
+export const players=(team,sd,slots,help,home=s=>s)=>slots.map(s=>[place(team,sd,s,help).y,player(team,sd,s,help,home(s))]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('');
 const heat=e=>e<35?'#ff5a3c':e<65?'#ffd23c':'#8ff0ae';
 // a rating worn over the jersey number, and the line between two players in a battle
 const TINT={up:['#8ff0ae','#0b3b22'],dn:['#ff9d85','#3a0d02'],even:['#fff','#1b2440']};

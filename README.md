@@ -6,6 +6,7 @@ Turn-based football. Every play is three one-on-one matchups: your players again
 
 - `src/rules.js` Pure math: who faces whom, what the lineup and the call do to each matchup, win odds, yardage.
 - `src/teams.js` Rosters, plays and display names.
+- `src/players.js` Player attributes and which job uses which, type names, spots, lineup swaps and career totals.
 - `src/match.js` The match as a state machine. Actions return a list of events (`CALL`, `GAIN`, `TURNOVER`, `SCORE`...) for a UI to play back. It draws nothing and never waits.
 - `ui/art.js` Toy league players, coaches and stadium, drawn as SVG. Player positions live here too.
 - `ui/app.js` The home screen and sheets, plays back match events, handles input.

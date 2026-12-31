@@ -1,3 +1,4 @@
+import {skill,archetype,SPOT_NAME,swap,applyLineup,lineupOf,tally} from '../src/players.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,audibles,outlook,currentPlay,clockExpired,rankCalls,battles,guards,ROWS,lookOf,offenseWeights,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
@@ -143,7 +144,7 @@ test('what you can see matters more than what you cannot',()=>{
 });
 test('your roster decides which plays are yours',()=>{
   // same calls, two teams: one built to run, one built to throw
-  const team=run=>{const t=createTeams();for(const p of t.u.off.men)p.ovr=/^(RB|LT|LG|C|RG|RT|TE)/.test(p.slot)===run?88:76;return t};
+  const team=run=>{const t=createTeams();for(const p of t.u.off.men)p.ovr=p.a=p.b=/^(RB|LT|LG|C|RG|RT|TE)/.test(p.slot)===run?88:76;return t};
   const share=run=>{let r=0,n=0;for(let g=0;g<40;g++){const M=createMatch({teams:team(run)});while(!M.over){if(canKick(M)){kick(M);continue}const b=rankCalls(M)[0];if(M.yourBall){n++;r+=b.type==='RUN'}lineUp(M,b.id);snapBall(M)}}return r/n};
   const a=share(true),b=share(false);console.log(`best call is a run: power team ${pc(a)}, passing team ${pc(b)}`);assert.ok(a>b+.2);
 });
@@ -167,6 +168,18 @@ test('disguises fool them at first, cost some coverage, and wear thin',()=>{
   const M0=()=>createMatch({first:false});for(let i=0;i<200;i++){const M=M0();lineUp(M,any(fakes).id);const c=snapBall(M)[0];if(c.type==='CALL')assert.equal(c.disguised,true)}
   for(let i=0;i<300;i++){const M=createMatch({first:true});lineUp(M,any(plays(M)).id);assert.ok(!playById(M.look).fake,'rivals stay honest')}
   console.log(`they run into a fake-deep look ${pc(fresh)} of the time, ${pc(stale)} once they stop believing it`);assert.ok(fresh>stale+.03);
+});
+test('attributes: each averages to the overall, matters in its job, and swaps keep the roster intact',()=>{
+  const t=createTeams();for(const u of[t.u.off,t.u.def,t.r.off,t.r.def])for(const p of u.men){assert.ok(Math.abs((p.a+p.b)/2-p.ovr)<=2,p.name);assert.ok(p.a<=99&&p.b<=99);assert.equal(archetype(p).length>3,true);assert.ok(SPOT_NAME[p.slot])}
+  assert.deepEqual([skill('WR','LONG','left'),skill('WR','SHORT','left'),skill('RB','RUN','outside left'),skill('RB','RUN','inside left'),skill('G','RUN'),skill('G','LONG')],['a','b','a','b','a','b']);
+  const M=createMatch({first:true}),men=M.teams.u.off.men;lineUp(M,'four-verts');const long=battles(M).find(l=>l.kind==='catch').you.n;assert.equal(long,player(unit(M),'WR1').a,'speed on a long throw');
+  const before=lineupOf(men);assert.ok(swap(men,'WR1','WR2'));assert.ok(!swap(men,'WR1','RB'));assert.equal(player({men},'WR1').name,'Zip Carter');assert.equal(player({men},'WR1').home,'WR2');assert.deepEqual(men.map(p=>p.slot),SLOTS.off);
+  const fresh=createTeams().u.off.men;applyLineup(fresh,lineupOf(men));assert.equal(fresh.find(p=>p.slot==='WR2').name,'Jet Rollins');applyLineup(fresh,before);assert.deepEqual(lineupOf(fresh),before);
+  applyLineup(fresh,['nobody']);applyLineup(fresh,[...before].reverse());assert.deepEqual(lineupOf(fresh),before,'nonsense is ignored');
+});
+test('career totals add up to what happened',()=>{
+  const book={};let yards=0,td=0;for(let g=0;g<20;g++){const M=createMatch();while(!M.over){if(canKick(M)){kick(M);continue}const mine=M.yourBall;lineUp(M,any(plays(M)).id);const e=snapBall(M);tally(book,e);if(mine&&e[0].type==='CALL'){const g=e.find(x=>x.type==='GAIN');if(g&&!g.incomplete)yards+=g.yards;if(e.some(x=>x.type==='SCORE'&&x.how==='TD'))td++}}}
+  const sum=(k,f)=>Object.entries(book).filter(([n])=>f(n)).reduce((a,[,s])=>a+s[k],0),qb=n=>n==='Dex Cannon';assert.equal(sum('yards',n=>!qb(n)),yards);assert.equal(sum('td',n=>!qb(n)),td);assert.ok(sum('take',()=>true)>0);
 });
 test('leaning on one play stops working',()=>{
   let first=[0,0],later=[0,0];

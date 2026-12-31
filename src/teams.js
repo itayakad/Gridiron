@@ -7,20 +7,22 @@ export const posOf=slot=>({LT:'T',RT:'T',LG:'G',RG:'G'})[slot]??slot.replace(/\d
 export const SLOTS={off:['QB','RB','WR1','WR2','WR3','TE1','LT','LG','C','RG','RT','TE2','WR4'],
   def:['EDGE1','EDGE2','DT1','DT2','LB1','LB2','LB3','CB1','CB2','S1','S2','DT3','CB3']};
 export const SUBS=['TE2','WR4','DT3','CB3'];
-const men=(sd,names,ovrs)=>({men:SLOTS[sd].map((slot,i)=>({slot,pos:posOf(slot),name:names[i],ovr:ovrs[i],energy:100}))});
+// lean: how far the first attribute sits above the overall (the second sits as far below). home: whose number and face he wears, wherever he lines up.
+const men=(sd,names,ovrs,lean)=>({men:SLOTS[sd].map((slot,i)=>({slot,home:slot,pos:posOf(slot),name:names[i],ovr:ovrs[i],a:Math.min(99,ovrs[i]+lean[i]),b:Math.min(99,ovrs[i]-lean[i]),energy:100}))});
 const roll=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 // Every rival has two stars and two soft spots on each side of the ball. Finding them is the game.
 function scout(n){
   const o=Array.from({length:n},()=>roll(81,87)),order=[...o.keys()].slice(0,11).sort(()=>Math.random()-.5);
   order.slice(0,2).forEach(i=>o[i]=roll(90,94));order.slice(2,4).forEach(i=>o[i]=roll(70,75));return o;
 }
+const leans=n=>Array.from({length:n},()=>roll(-6,6));
 export const createTeams=()=>({
  u:{off:men('off',['Dex Cannon','Moose Tully','Jet Rollins','Zip Carter','Theo Banks','Ollie Marsh','Hank Dorsey','Big Lou Pratt','Walt Kemp','Ike Boone','Roy Haskins','Gabe Holt','Nico Vale'],
-      [83,91,89,76,81,85,81,90,84,75,83,79,80]),
+      [83,91,89,76,81,85,81,90,84,75,83,79,80],[4,-3,6,-5,-3,5,-4,6,-2,7,2,-7,6]),
     def:men('def',['Dash Mercer','Bram Tate','Tank Osei','Moe Banner','Cole Finch','Rook Vance','Jax Dunmore','Ace Lomax','Trey Noble','Sy Palmer','Reed Avery','Gus Pell','Kip Dawson'],
-      [91,78,81,87,80,90,77,89,75,86,81,82,80])},
- r:{off:men('off',['Vic Storm','Gus Grady','Kit Marlow','Ty Voss','Ash Pike','Abe Stone','Rex Hollis','Bram Yost','Ned Falk','Curt Zeller','Milt Crane','Hal Brandt','Dov Lark'],scout(13)),
-    def:men('def',['Nix Ramsey','Shep Conroy','Bo Hatchet','Otto Krall','Gil Rusk','Cy Draper','Wes Tolan','Zed Quill','Milo Kerr','Lane Frost','Cade Orr','Judd Knox','Sol Reece'],scout(13))}});
+      [91,78,81,87,80,90,77,89,75,86,81,82,80],[5,-6,5,-3,5,-4,-4,-3,6,-4,6,6,-3])},
+ r:{off:men('off',['Vic Storm','Gus Grady','Kit Marlow','Ty Voss','Ash Pike','Abe Stone','Rex Hollis','Bram Yost','Ned Falk','Curt Zeller','Milt Crane','Hal Brandt','Dov Lark'],scout(13),leans(13)),
+    def:men('def',['Nix Ramsey','Shep Conroy','Bo Hatchet','Otto Krall','Gil Rusk','Cy Draper','Wes Tolan','Zed Quill','Milo Kerr','Lane Frost','Cade Orr','Judd Knox','Sol Reece'],scout(13),leans(13))}});
 export const COACH={off:'Ray Dunn',def:'Marge Okafor'};
 
 // The full playbook: 24 plays a side, six of each type. A play brings its own formation.

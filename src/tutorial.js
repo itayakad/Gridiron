@@ -12,7 +12,7 @@ export const SCENES={
   pick:  {yourBall:false,yard:32,down:2,dist:13,form:'Spread',look:'air-six',result:{won:false,yards:0,turnover:'INT'}}};
 export function tutorialMatch(){
   const M=createMatch({first:true,book:defaultBook()});
-  for(const sd of['off','def'])for(const p of M.teams.r[sd].men)p.ovr=THEM[sd][p.slot];
+  for(const sd of['off','def'])for(const p of M.teams.r[sd].men)p.ovr=p.a=p.b=THEM[sd][p.slot];
   stage(M,'run');return M;
 }
 export function stage(M,name){

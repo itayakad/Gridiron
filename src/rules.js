@@ -92,7 +92,7 @@ export function pickWeighted(w){let r=Math.random()*Object.values(w).reduce((a,b
 
 // Stamina. Tired players play below their rating; the QB tires at half speed because most passes need him.
 export const TIRED=.22,COST=19,HIT=7,REST=3,BREATHER=14,HALFTIME=45;
-export const effective=p=>p.ovr-(100-p.energy)*TIRED;
+export const effective=(p,stat='ovr')=>p[stat]-(100-p.energy)*TIRED;
 export const drain=(p,n)=>{p.energy=Math.max(0,p.energy-(p.slot==='QB'?n/2:n))};
 export const rest=(p,n)=>{p.energy=Math.min(100,p.energy+n)};
 // Seconds. The clock itself runs in the UI; the engine only knows what happens when it is spent.
