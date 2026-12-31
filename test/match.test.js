@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,fromFormation,outlook,currentPlay,clockExpired,rankCalls,battles,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
-import {OFF,DEF,HELP,FORMS,winProb,snap,foeOf,adjust} from '../src/rules.js';
+import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,audibles,outlook,currentPlay,clockExpired,rankCalls,battles,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
+import {OFF,DEF,HELP,FORMS,winProb,snap,foeOf,adjust,flagRisk} from '../src/rules.js';
 import {PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
 
 const any=a=>a[Math.floor(Math.random()*a.length)];
@@ -14,9 +14,9 @@ function playGame(opts,policy,tally){
     if(canKick(M)){assert.ok(kick(M).length);continue}
     const p=policy(M);assert.ok(lineUp(M,p.id).length);
     if(p.audible){
-      // never happy with the first look: try another formation and hope they are stuck
-      const alt=Object.keys(FORMS[side(M)]).filter(f=>f!==M.formation),e=f=>battles(M,fromFormation(playById(M.play),f)).reduce((a,l)=>a+l.edge,0)/3;
-      if(M.yourBall){const f=alt.sort((a,b)=>e(b)-e(a))[0];if(e(f)>e(M.formation)+3){assert.ok(audible(M,f).length);if(tally)tally.audibles++}}
+      // look at how they lined up, and get out of a bad play
+      const l=audibles(M).map(x=>[x.id,outlook(M,x)]).sort((a,b)=>b[1]-a[1])[0];
+      if(l&&l[1]>outlook(M,currentPlay(M))+.1){assert.ok(audible(M,l[0],20).length);if(tally)tally.audibles++}
     }
     if(tally){const x=playById(M.play);for(const k of[side(M)+' '+x.formation,x.type])tally.use[k]=(tally.use[k]??0)+1}
     assert.ok(snapBall(M).length);
@@ -25,15 +25,15 @@ function playGame(opts,policy,tally){
   if(tally)tally.games.push(M);
   return M;
 }
-const random=M=>any(plays(M)),best=M=>rankCalls(M)[0],sharp=M=>({...best(M),audible:true}),scout=M=>{audible(M,best(M).formation);return best(M)},spam=M=>plays(M)[1];
+const random=M=>any(plays(M)),best=M=>rankCalls(M)[0],sharp=M=>({...best(M),audible:true}),blind=M=>({...any(plays(M)),audible:true}),spam=M=>plays(M)[1];
 const auto=M=>autoDecide({...M,momentum:0,down:Math.min(M.down,3)});
 const rate=(o,p,n=250,t)=>{let w=0;for(let i=0;i<n;i++){const M=playGame(typeof o==='function'?o():o,p,t);w+=M.you>M.rival}return w/n};
 const pc=x=>(x*100).toFixed(0)+'%';
 
 test('every player always has someone across from him who is on the field',()=>{
   const on=(sd,f)=>SLOTS[sd].filter(s=>SUBS.includes(s)?s===FORMS[sd][f].in:s!==FORMS[sd][f].out);
-  for(const f in FORMS.off)for(const d in FORMS.def)for(const p of PLAYS.filter(p=>p.side==='off')){
-    const foes=fromFormation(p,f).key.map(k=>foeOf(k,p.type,d));
+  for(const d in FORMS.def)for(const p of PLAYS.filter(p=>p.side==='off')){
+    const f=p.formation,foes=p.key.map(k=>foeOf(k,p.type,d));
     for(const x of foes)assert.ok(on('def',d).includes(x),`${p.name} ${f} ${d} ${x}`);assert.equal(new Set(foes).size,3,`${p.name} ${f} ${d}: ${foes}`)}
   for(const p of PLAYS)assert.equal(p.side==='def',HELP.includes(p.help),p.name);
 });
@@ -64,21 +64,31 @@ test('eleven on the field in every formation, 26 on the roster',()=>{
 test('any play can be called, not just favorites',()=>{const M=createMatch({first:true});assert.ok(!M.book.off.includes('air-six'));assert.ok(lineUp(M,'air-six').length);assert.ok(snapBall(M).length)});
 test('tired players make a play worse',()=>{
   const M=createMatch({first:true}),e=()=>{lineUp(M,'inside-zone');return battles(M)[0].edge},before=e();
-  player(unit(M),'RB').energy=20;assert.equal(e(),before-24);
+  player(unit(M),'RB').energy=0;assert.equal(e(),before-22);
 });
 test('each coordinator can be asked a few times',()=>{
   for(const mine of[true,false]){const M=createMatch({first:mine});for(let i=0;i<ASKS;i++){M.advice=null;assert.ok(askCoach(M))}M.advice=null;assert.equal(askCoach(M),null)}
 });
-test('an audible switches formation once, before or after the call, and keeps the play',()=>{
-  const M=createMatch({first:true});lineUp(M,'slants');const first=M.look;lineUp(M,'power');lineUp(M,'slants');assert.equal(M.look,first,'looking around never changes their answer');assert.equal(audible(M,'Spread').length,0,'already in Spread');
-  assert.ok(audible(M,'Heavy').length);assert.equal(M.play,'slants');assert.equal(M.formation,'Heavy');assert.deepEqual(currentPlay(M).key,['QB','WR1','TE1']);
-  assert.equal(audible(M,'Base').length,0);assert.ok(snapBall(M).length);
-  const N=createMatch({first:true});assert.ok(audible(N,'Spread').length);const look=N.rivalFormation;
-  assert.ok(plays(N).every(p=>p.formation==='Spread'));lineUp(N,'power');assert.equal(N.formation,'Spread');assert.equal(N.rivalFormation,look);assert.equal(audible(N,'Heavy').length,0);
+test('a play commits you, and the defense answers once',()=>{
+  const M=createMatch({first:true});assert.equal(M.look,null,'nothing to peek at in the huddle');assert.ok(!canAudible(M));
+  lineUp(M,'slants');assert.equal(M.formation,'Spread');const look=M.look;assert.ok(look);
+  assert.equal(lineUp(M,'power').length,0);assert.equal(M.play,'slants');assert.equal(M.look,look);
 });
-test('every play works from every formation',()=>{
-  for(const p of PLAYS)for(const[f,x]of Object.entries(FORMS[p.side])){const k=fromFormation(p,f).key;
-    assert.equal(new Set(k).size,3,p.name+f);for(const s of k){assert.notEqual(s,x.out);if(SUBS.includes(s))assert.equal(s,x.in,p.name+f)}}
+test('an audible changes the play, not the players, once per snap',()=>{
+  for(let i=0;i<60;i++){
+    const M=createMatch({first:true});lineUp(M,'slants');const front=M.rivalFormation;
+    assert.ok(audibles(M).length&&audibles(M).every(p=>p.formation==='Spread'&&p.id!=='slants'&&M.book.off.includes(p.id)));
+    assert.equal(audible(M,'power',20).length,0,'Power needs Heavy');assert.equal(audible(M,'air-six',20).length,0,'not a favorite');
+    assert.ok(audible(M,'drive',20).length);assert.equal(M.play,'drive');assert.equal(M.formation,'Spread');assert.equal(M.rivalFormation,front,'they cannot substitute either');
+    assert.equal(audible(M,'slants',20).length,0);assert.ok(snapBall(M)[0].type==='CALL');
+  }
+});
+test('a late audible risks a flag, and a very late one is a delay of game',()=>{
+  assert.equal(flagRisk(8),0);assert.ok(flagRisk(2)>flagRisk(6)&&flagRisk(6)>0);
+  const M=createMatch({first:true});lineUp(M,'slants');assert.equal(audible(M,'drive',0)[0].type,'DELAY');assert.equal(M.yard,30);assert.equal(M.step,'call');
+  let flags=0;for(let i=0;i<400;i++){const N=createMatch({first:true});lineUp(N,'slants');audible(N,'drive',1);const e=snapBall(N)[0];if(e.type==='FLAG'){flags++;assert.deepEqual([N.yard,N.dist,N.down,e.kind],[30,15,1,'False start'])}}
+  assert.ok(flags>120&&flags<270,flags);
+  const D=createMatch({first:false});lineUp(D,'cover-1');let k=0;while(D.rushed<1&&k++<1){audible(D,audibles(D)[0].id,1);D.rushed=1}const y=D.yard;assert.equal(snapBall(D)[0].kind,'Offside');assert.equal(D.yard,y+5);
 });
 test('letting the clock run out costs five yards on offense and forces a call on defense',()=>{
   const M=createMatch({first:true});assert.equal(clockExpired(M)[0].type,'DELAY');assert.deepEqual([M.yard,M.dist,M.down],[30,15,1]);
@@ -130,13 +140,13 @@ test('leaning on one play stops working',()=>{
   const x=first[1]/first[0],y=later[1]/later[0];console.log(`same play over and over, average edge: first call ${x.toFixed(1)}, repeated ${y.toFixed(1)}`);assert.ok(y<x-1);
 });
 test('balance',()=>{
-  const t={energy:[],use:{},audibles:0,games:[]},r=rate({},random),s=rate({},spam),b=rate({},best),x=rate({},sharp,250,t),z=rate({},scout);
+  const t={energy:[],use:{},audibles:0,games:[]},r=rate({},random),s=rate({},spam),b=rate({},best),x=rate({},sharp,250,t),z=rate({},blind);
   const a=[55,75,95].map(n=>rate({oc:n,dc:n},auto));
   const lop=rate(()=>({book:{off:PLAYS.filter(p=>p.type==='RUN'||p.type==='SHORT').slice(0,9).map(p=>p.id),def:defaultBook().def}}),best);
   const avg=f=>(t.games.reduce((x,g)=>x+f(g),0)/t.games.length).toFixed(1);
-  console.log(`random ${pc(r)} | one play all game ${pc(s)} | auto 55/75/95 ${a.map(pc).join(' ')} | best ${pc(b)} | with audibles ${pc(x)}, audible first ${pc(z)} | best with lopsided playbook ${pc(lop)}`);
+  console.log(`random ${pc(r)} | one play all game ${pc(s)} | auto 55/75/95 ${a.map(pc).join(' ')} | best ${pc(b)} | with audibles ${pc(x)}, random huddle with audibles ${pc(z)} | best with lopsided playbook ${pc(lop)}`);
   console.log(`score ${avg(g=>g.you)}-${avg(g=>g.rival)}, ${avg(g=>g.stats.snaps)} snaps, ${(t.audibles/250).toFixed(1)} audibles, energy ${(t.energy.reduce((x,y)=>x+y)/t.energy.length).toFixed(0)}`);
   console.log(JSON.stringify(t.use));
   console.log(`won toss ${pc(rate({first:true},best,250))} | lost toss ${pc(rate({first:false},best,250))}`);
-  assert.ok(a[0]<a[2]&&s<b-.2&&r<b-.3&&x<b+.12);
+  assert.ok(a[0]<a[2]&&s<b-.2&&r<b-.3&&z>r+.1);
 });

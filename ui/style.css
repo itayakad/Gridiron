@@ -61,7 +61,8 @@ nav button:active,#play:active{transform:translateY(3px)}
 
 #controls{flex:0 0 auto;display:flex;flex-direction:column;gap:10px;padding:10px 12px max(12px,env(safe-area-inset-bottom))}
 #top{flex:none;display:flex;align-items:center;gap:10px;height:62px}
-#audible{flex:none;height:50px;border-radius:14px;background:var(--rival);color:#1b0b05;padding:0 14px;font-size:14px;line-height:1.1;font-weight:700;box-shadow:0 4px 0 #071a30}#audible{position:relative;overflow:hidden}#audible .d{display:block;font-size:19px}#audible:disabled{opacity:.4;cursor:default}
+#bar #audible{background:var(--rival);color:#1b0b05;display:block;font-size:14px;line-height:1.1;font-weight:700;padding:0 14px}#audible .d{display:block;font-size:19px}#bar #audible.risky:not(:disabled){box-shadow:inset 0 0 0 3px var(--gold)}
+.line{grid-column:1/-1;display:grid;gap:8px;align-content:start}.line .call{display:flex;justify-content:space-between;align-items:center}.line .call b{margin:0}.line p{margin:0;text-align:center;font-size:15px}.line .legs3 div{height:32px;font-size:16px}
 #talk{flex:1;display:flex;align-items:center;gap:10px;width:100%;min-height:52px;background:none;text-align:left;padding:0;font-size:17px;line-height:1.18}
 #talk svg{width:50px;height:50px;flex:none}#talk span{flex:1}
 #main{min-height:254px;align-content:stretch;display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -81,11 +82,11 @@ nav button:active,#play:active{transform:translateY(3px)}
 .play:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #071a30}
 .play.tip,.play.called{outline:4px solid var(--gold)}.play:disabled{opacity:.35;cursor:default}.play.called:disabled{opacity:1}
 #all,#kick{flex:none;height:50px;border-radius:14px;background:var(--deep);padding:0 13px;font-size:14px;line-height:1.1;box-shadow:0 4px 0 #071a30}#all .d,#kick .d{display:block;font-size:18px}#kick{background:#fff;color:var(--ink)}
-.form{border-radius:16px;background:var(--deep);padding:14px 10px 12px;min-height:152px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;font-size:14px;color:#cfe0fb;box-shadow:0 4px 0 #071a30}.form svg{width:100%;max-width:116px;color:#fff}.form .d{font-size:22px;line-height:1;color:#fff}.form:disabled{opacity:.35;cursor:default}
+.play:has(~.keep){min-height:84px}#main:has(.keep){align-content:start}
 .keep{grid-column:1/-1;height:50px;border-radius:14px;background:none;box-shadow:inset 0 0 0 2px var(--deep);font-size:16px}
 #talk:has(svg){font-size:16px}
-#bar:has(#snap):not(:has(#trick)){grid-template-columns:1fr auto}#bar:has(#snap):has(#trick) button{padding:0 11px;font-size:17px!important}
-#snap{background:var(--gold)!important;color:var(--ink);font-size:21px!important;justify-content:center;flex:2}
+#bar:has(#snap){grid-template-columns:auto 1fr auto}#look{max-width:calc(100% - 124px)}
+#snap{background:var(--gold)!important;color:var(--ink);font-size:21px!important;justify-content:center;}
 #trick{background:var(--gold)!important;color:var(--ink);font-size:20px!important;justify-content:center}
 .box{grid-column:1/-1;border-collapse:collapse;background:var(--deep);border-radius:14px;text-align:center;font-size:17px}.box th,.box td{padding:7px 4px;font-weight:600}.box th:first-child{text-align:left;padding-left:14px}.box tr:first-child{font-size:14px;color:#cfe0fb}.box .d{font-size:21px;color:var(--gold)}
 .edit{width:100%;background:none;color:#fff;font-size:20px;min-height:28px}
@@ -116,5 +117,7 @@ dialog::backdrop{background:#071a30d0}dialog h2{font-size:30px;line-height:1;mar
 .pick{flex:1;background:none;text-align:left;padding:8px 0 8px 10px;font-size:14px;line-height:1.15;position:relative;min-height:58px}.pick:disabled{cursor:default}.pick b{display:block;font-size:17px;line-height:1.05}.pick .legs{margin:5px 10px 0 0}
 .star{width:44px;flex:none;background:#0003;display:grid;place-content:center}.star svg{width:24px;fill:none;stroke:#fff;stroke-width:1.8}.star[aria-pressed=true] svg{fill:var(--gold);stroke:var(--gold)}
 .close{position:sticky;bottom:14px;margin-bottom:14px;box-shadow:0 0 0 14px #fff;width:100%;height:50px;border-radius:14px;background:var(--gold);font-size:20px;margin-top:10px}
-@media(max-height:700px){.play{min-height:58px;padding-block:7px}#main{min-height:230px}#top{height:58px}#talk{min-height:48px;font-size:16px}#controls{gap:8px;padding-top:8px}.clash{gap:5px}.legs3{gap:3px}.legs3 div{height:25px}.call{padding:6px 10px 7px}.result{font-size:25px;min-height:28px}}
+/* On iPhone, an installed app measures 100% without the status bar and leaves a gap at the bottom. iOS also blurs the top edge, so keep the score clear of it. */
+@media(display-mode:standalone){html,body,#game,#home{height:100vh}#game{padding-top:calc(env(safe-area-inset-top)*1.4)}}
+@media(max-height:700px){.line .legs3 div{height:28px}.line{gap:6px}.play{font-size:13px}.play{min-height:58px;padding-block:7px}#main{min-height:230px}#top{height:58px}#talk{min-height:48px;font-size:16px}#controls{gap:8px;padding-top:8px}.clash{gap:5px}.legs3{gap:3px}.legs3 div{height:25px}.call{padding:6px 10px 7px}.result{font-size:25px;min-height:28px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#pop.on{opacity:1}#confetti{display:none}}

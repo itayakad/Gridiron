@@ -1,7 +1,8 @@
 // The whole match as a state machine. Nothing here draws or waits:
 // every action changes the match and returns a list of events for the UI to play back.
-// A snap: lineUp with a play (the defense answers your formation), look it over, change your mind freely, then snapBall.
-import {FORMS,rnd,snap,winProb,worth,adjust,foeOf,kindOf,frontOf,kickOdds,coachOdds,pickWeighted,effective,drain,rest,trick,COST,HIT,REST,BREATHER,CAUGHT,HALFTIME} from './rules.js';
+// A snap: pick a play in the huddle (lineUp commits you), the other side lines up once, then snapBall.
+// At the line you may audible once, to another play your players on the field can run.
+import {FORMS,rnd,snap,winProb,PLAY_CLOCK,worth,adjust,foeOf,kindOf,frontOf,kickOdds,coachOdds,pickWeighted,effective,drain,rest,trick,COST,HIT,REST,BREATHER,flagRisk,SHIFT,THEIR_AUDIBLE,HALFTIME} from './rules.js';
 import {createTeams,PLAYS,playById,defaultBook} from './teams.js';
 
 export const QUARTERS=4,PER_QUARTER=2;           // possessions per quarter: one each
@@ -9,9 +10,9 @@ export const REGULATION=QUARTERS*PER_QUARTER;
 export const ASKS=3;                             // coach calls per game, for each coordinator
 
 export function createMatch({oc=75,dc=75,teams=createTeams(),book=defaultBook(),auto={off:false,def:false},first=Math.random()<.5}={}){ // first: you won the toss
-  const M={version:10,teams,book,oc,dc,auto:{...auto},
+  const M={version:11,teams,book,oc,dc,auto:{...auto},
     you:0,rival:0,possession:0,first,yourBall:first,yard:35,down:1,dist:10,
-    step:'call',play:null,formation:'Base',rivalFormation:'Base',audibled:false,look:null,looks:{},tape:{off:[],def:[]},asks:{off:ASKS,def:ASKS},driveSnaps:0,quarters:Array.from({length:QUARTERS},()=>[0,0]),advice:null,momentum:0,over:false,
+    step:'call',play:null,formation:'Base',rivalFormation:'Base',audibled:false,rushed:0,look:null,tape:{off:[],def:[]},seen:{off:[],def:[]},asks:{off:ASKS,def:ASKS},driveSnaps:0,quarters:Array.from({length:QUARTERS},()=>[0,0]),advice:null,momentum:0,over:false,
     stats:{snaps:0,yards:0,mismatches:0}};
   readyUp(M);
   return M;
@@ -31,26 +32,18 @@ export const rivalSide=M=>M.yourBall?'def':'off';
 export const unit=M=>M.teams.u[side(M)];
 export const rivalUnit=M=>M.teams.r[rivalSide(M)];
 export const player=(u,slot)=>u.men.find(p=>p.slot===slot);
-// A play called from another formation keeps its idea and swaps in whoever is on the field.
-export function fromFormation(play,f){
-  if(!play||play.formation===f)return play;
-  const home=FORMS[play.side][play.formation],now=FORMS[play.side][f];
-  return{...play,formation:f,key:play.key.map(k=>k===home.in?home.out:k).map(k=>k===now.out?now.in:k)};
-}
-// An audible fixes the formation for the rest of the snap. Otherwise each play brings its own.
-export const asCalled=(M,play)=>M.audibled?fromFormation(play,M.formation):play;
-export const currentPlay=M=>M.play?fromFormation(playById(M.play),M.formation):null;
-export const plays=M=>M.book[side(M)].map(id=>asCalled(M,playById(id)));
+export const currentPlay=M=>M.play?playById(M.play):null;
+export const plays=M=>M.book[side(M)].map(playById);
 const OPTIONS={};
-const options=(sd,f)=>OPTIONS[sd+f]??=PLAYS.filter(p=>p.side===sd&&p.formation===f);
+export const options=(sd,f)=>OPTIONS[sd+f]??=PLAYS.filter(p=>p.side===sd&&p.formation===f);
 export const rating=(u,play)=>Math.round(play.key.reduce((a,k)=>a+player(u,k).ovr,0)/3);
 const leader=(u,play)=>play.key.map(k=>player(u,k)).sort((a,b)=>effective(b)-effective(a))[0];
 // who has the ball: the back on a run, otherwise the freshest receiver in the play. Never a lineman.
 const carrier=(u,play)=>play.type==='RUN'?player(u,'RB'):leader(u,{key:play.key.filter(k=>/^(WR|TE|RB)/.test(k))});
-export const canKick=M=>!M.over&&M.yourBall&&M.down===4;
+export const canKick=M=>!M.over&&M.yourBall&&M.down===4&&M.step==='call';
 export const kickType=M=>117-M.yard<=60?'FIELD_GOAL':'PUNT';
-export const canAudible=M=>!M.over&&!M.audibled;
-export const canTrick=M=>!M.over&&M.momentum>=100;
+export const canAudible=M=>!M.over&&M.step==='set'&&!M.audibled;
+export const canTrick=M=>!M.over&&M.momentum>=100&&M.step==='call';
 
 // --- battles
 const bySlot=(u,slot)=>{for(const p of u.men)if(p.slot===slot)return p};
@@ -83,7 +76,7 @@ const NEUTRAL={formation:'Base',help:'deep'};
 const value=(M,o,d,play,form,look)=>worth(winProb(margin(o,d,play,form,look),play.type),play.type,M.down,M.dist);
 // They have watched your last calls. The same play, the same receiver or the same idea is what they prepare for.
 function expected(M,form){
-  const fav=M.book.off.map(id=>fromFormation(playById(id),form)),own=M.book.off.map(playById).filter(p=>p.formation===form),list=M.audibled?fav:own.length?own:options('off',form);
+  const own=M.book.off.map(playById).filter(p=>p.formation===form),list=own.length?own:options('off',form);
   const o=unit(M),d=rivalUnit(M),w=soft(list,p=>value(M,o,d,p,form,NEUTRAL),1.4);
   M.tape.off.forEach((id,i)=>{const old=playById(id),fresh=.5+i/M.tape.off.length;
     for(const p of list){const same=p.key.filter(k=>k!=='QB'&&old.key.includes(k)).length;w[p.id]*=1+fresh*(p.id===id?5:.6*same+(p.type===old.type?.5:0))}});
@@ -94,12 +87,10 @@ export function defenseWeights(M,form){
   const o=unit(M),d=rivalUnit(M),mix=expected(M,form);
   return soft(PLAYS.filter(p=>p.side==='def'),c=>{let e=0;for(const[p,q]of mix)e-=q*value(M,o,d,p,form,c);return e},STUDY);
 }
-// One answer per formation per snap, so looking around can't fish for a better one.
-const answer=(M,form)=>M.looks[form]??=pickWeighted(defenseWeights(M,form));
-// Their offense sees your formation and your safety, and has studied your recent calls. It does not see your call.
+// Their offense knows your recent calls. look: your formation and safety once you have lined up, null in the huddle.
 export function offenseWeights(M,look){
   const o=rivalUnit(M),d=unit(M),form=M.rivalFormation;
-  const could=options('def',look.formation).filter(p=>p.help===look.help),known=could.length?could:[look];
+  const known=look?options('def',look.formation).filter(p=>p.help===look.help):M.book.def.length?M.book.def.map(playById):PLAYS.filter(p=>p.side==='def');
   const lean=known.map(p=>1+M.tape.def.filter(id=>playById(id).type===p.type).length*.5),all=lean.reduce((a,b)=>a+b);
   return soft(options('off',form),p=>known.reduce((e,c,i)=>e+lean[i]/all*value(M,o,d,p,form,c),0));
 }
@@ -115,12 +106,12 @@ function rivalFormation(M){
 export function outlook(M,play){
   let e=0;
   if(M.yourBall){
-    const seen=M.audibled?M.look:answer(M,play.formation),L=playById(seen),w=defenseWeights(M,play.formation);
-    const hidden=share(w).filter(([p])=>p.formation===L.formation&&p.help===L.help),t=hidden.reduce((a,x)=>a+x[1],0);
-    for(const[d,q]of hidden)e+=q/t*value(M,unit(M),rivalUnit(M),play,play.formation,d);
+    // in the huddle you only know how they think; at the line you also see how they stand
+    const w=share(defenseWeights(M,play.formation)),L=M.step==='set'&&playById(M.look),could=L?w.filter(([p])=>p.formation===L.formation&&p.help===L.help):w,t=could.reduce((a,x)=>a+x[1],0);
+    for(const[d,q]of could)e+=q/t*value(M,unit(M),rivalUnit(M),play,play.formation,d);
     return e;
   }
-  for(const[p,q]of share(offenseWeights(M,play)))e-=q*value(M,rivalUnit(M),unit(M),p,M.rivalFormation,play);
+  for(const[p,q]of share(offenseWeights(M,M.step==='set'?play:null)))e-=q*value(M,rivalUnit(M),unit(M),p,M.rivalFormation,play);
   return e;
 }
 // What your defensive call handles best and worst, against everything they can run from this formation.
@@ -130,16 +121,15 @@ export function coverage(M,call){
 }
 // Your favorites, best first. The coach works from the same list, so a balanced playbook helps him too.
 export function rankCalls(M,list=plays(M)){
-  if(!list.length)list=PLAYS.filter(p=>p.side===side(M)).map(p=>asCalled(M,p));
+  if(!list.length)list=PLAYS.filter(p=>p.side===side(M));
   return list.map(p=>({id:p.id,name:p.name,type:p.type,formation:p.formation,e:outlook(M,p)})).sort((a,b)=>b.e-a.e);
 }
 // The ranking is always right. The coordinator's rating decides whether you hear the best, a middling or a poor call.
 export function coachCall(M){
   const list=rankCalls(M),o=coachOdds(M.yourBall?M.oc:M.dc),r=Math.random(),n=list.length;
   const c=list[r<o.best?0:r<o.best+o.mid?rnd(1,Math.max(1,Math.floor(n/2))):rnd(Math.floor(n*.7),n-1)];
-  if(!M.yourBall)return{...c,expects:share(offenseWeights(M,asCalled(M,playById(c.id)))).sort((a,b)=>b[1]-a[1])[0][0].type};
-  const p=asCalled(M,playById(c.id)),L=playById(M.audibled?M.look:answer(M,p.formation));
-  return{...c,because:battles(M,p,{formation:L.formation,help:L.help}).sort((a,b)=>b.edge-a.edge)[0]};
+  if(!M.yourBall)return{...c,expects:share(offenseWeights(M,null)).sort((a,b)=>b[1]-a[1])[0][0].type};
+  const p=playById(c.id);return{...c,because:battles(M,p,NEUTRAL).sort((a,b)=>b.edge-a.edge)[0]};
 }
 
 // --- actions
@@ -147,29 +137,38 @@ export function askCoach(M){
   if(M.over||M.advice||M.asks[side(M)]<1)return null;
   M.asks[side(M)]--;return M.advice=coachCall(M);
 }
-// Line up in a play. You can keep changing it until the snap; each formation gets one fixed answer.
+// Break the huddle. This commits you: the players for that formation come on, and the other side answers once.
 export function lineUp(M,id){
-  const play=asCalled(M,playById(id));
-  if(M.over||!(M.step==='call'||M.step==='set')||play?.side!==side(M))return[];
-  M.play=id;M.formation=play.formation;M.step='set';
-  if(M.yourBall&&!M.audibled)show(M,answer(M,play.formation));
-  return[{type:'SET',formation:M.formation,rivalFormation:M.rivalFormation}];
+  const play=playById(id);
+  if(M.over||M.step!=='call'||play?.side!==side(M))return[];
+  M.play=id;M.formation=play.formation;M.step='set';M.advice=null;
+  if(M.yourBall){show(M,pickWeighted(defenseWeights(M,play.formation)));return[{type:'SET',formation:M.formation,rivalFormation:M.rivalFormation}]}
+  // their quarterback sees your look too, and may get out of a bad play
+  const w=offenseWeights(M,play),top=Math.max(...Object.values(w)),bad=w[M.look]<top*.5,theirAudible=bad&&Math.random()<THEIR_AUDIBLE;
+  if(theirAudible){delete w[M.look];M.look=pickWeighted(w)}
+  return[{type:'SET',formation:M.formation,rivalFormation:M.rivalFormation,theirAudible}];
 }
 const show=(M,id)=>{M.look=id;M.rivalFormation=playById(id).formation};
-// Once per snap, at any point before it: switch formation and keep the play, if there is one.
-// After you have lined up, the defense is often stuck with its answer to the first formation.
-export function audible(M,name){
-  if(!canAudible(M)||!FORMS[side(M)][name]||(M.step==='set'&&name===M.formation))return[];
-  const caught=M.yourBall&&M.step==='set'&&Math.random()<CAUGHT;
-  M.formation=name;M.audibled=true;M.advice=null;
-  if(M.yourBall&&!caught)show(M,answer(M,name));
-  return[{type:'AUDIBLE',formation:name,rivalFormation:M.rivalFormation,caught}];
+// What you can switch to: your favorites that use the players already on the field. A balanced playbook keeps this open.
+export const audibles=M=>plays(M).filter(p=>p.formation===M.formation&&p.id!==M.play);
+// Change the play at the line, once per snap. left: seconds on the play clock after paying for it.
+// Nobody can substitute, but the defense may move its safety.
+export function audible(M,id,left=PLAY_CLOCK){
+  const play=playById(id);
+  if(!canAudible(M)||play?.side!==side(M)||!audibles(M).includes(play))return[];
+  M.play=id;M.audibled=true;M.rushed=flagRisk(left);let shifted=false;
+  if(left<=0&&M.yourBall)return clockExpired(M);
+  if(M.yourBall&&Math.random()<SHIFT){
+    const was=playById(M.look),w=defenseWeights(M,M.formation);for(const d in w)if(playById(d).formation!==was.formation)delete w[d];
+    M.look=pickWeighted(w);shifted=playById(M.look).help!==was.help;
+  }
+  return[{type:'AUDIBLE',play:play.name,shifted,risk:M.rushed}];
 }
 // The play clock ran out. On offense that is a penalty; on defense the coordinator has to call something.
 export function clockExpired(M){
   if(M.over)return[];
-  if(M.step==='set')return snapBall(M);
   if(!M.yourBall){
+    if(M.step==='set')return snapBall(M);
     const c=coachCall(M);lineUp(M,c.id);
     return[{type:'RUSHED',play:c.name},...snapBall(M)];
   }
@@ -180,11 +179,13 @@ export function clockExpired(M){
 export function snapBall(M){
   const play=currentPlay(M);
   if(M.over||M.step!=='set'||!play)return[];
+  if(Math.random()<M.rushed)return flag(M);
   const off=M.yourBall,u=unit(M),r=rivalUnit(M);
-  const rp=off?playById(M.look):playById(pickWeighted(offenseWeights(M,play))),offPlay=off?play:rp,defPlay=off?rp:play;
+  const rp=playById(M.look),offPlay=off?play:rp,defPlay=off?rp:play;
   const form=off?M.formation:M.rivalFormation,e=margin(off?u:r,off?r:u,offPlay,form,defPlay),res=snap(winProb(e,offPlay.type),offPlay.type);
   const legs=battles(M,offPlay,defPlay),edge=off?e:-e,mine=legs.map(l=>l.you.slot),theirs=legs.map(l=>l.them.slot);
   M.tape[side(M)]=[...M.tape[side(M)],M.play].slice(-6);
+  M.seen[rivalSide(M)]=[...M.seen[rivalSide(M)],off?rp.formation:rp.type].slice(-3);
   if(edge>=4){M.stats.mismatches++;charge(M,16)}else if(edge<=-4)charge(M,-8);
   const ev=[{type:'CALL',play:play.name,playType:play.type,slots:mine,rivalPlay:rp.name,rivalType:rp.type,rivalSlots:theirs,
     formations:[M.formation,M.rivalFormation],legs,edge,numbers:offPlay.type==='RUN'?numbers(form,defPlay):null,
@@ -193,6 +194,14 @@ export function snapBall(M){
   const at=(un,slots)=>leader(un,{key:slots}),you=off?carrier(u,play):at(u,mine),them=off?at(r,theirs):carrier(r,rp);
   tire(M,mine,theirs,res.won===off);
   return resolve(M,ev,res,off?you:them,off?them:you);
+}
+// Rushed to the line and someone moved. Five yards, same down.
+function flag(M){
+  const off=M.yourBall,yards=off?Math.min(5,M.yard-1):Math.min(5,Math.floor((100-M.yard)/2));
+  M.yard+=off?-yards:yards;M.dist+=off?yards:-yards;
+  const ev=[{type:'FLAG',kind:off?'False start':'Offside',yards,yard:M.yard}];
+  if(M.dist<=0){M.down=1;M.dist=Math.min(10,100-M.yard);ev.push({type:'FIRST_DOWN'})}
+  readyUp(M);return ev;
 }
 export function trickPlay(M){
   if(!canTrick(M))return[];
@@ -214,8 +223,8 @@ export function autoDecide(M){
 
 // --- internals
 function readyUp(M){
-  M.step='call';M.play=null;M.advice=null;M.audibled=false;M.formation='Base';M.looks={};M.look=null;
-  if(M.yourBall)show(M,answer(M,'Base'));else M.rivalFormation=rivalFormation(M);
+  M.step='call';M.play=null;M.advice=null;M.audibled=false;M.rushed=0;M.formation='Base';M.rivalFormation='Base';M.look=null;
+  if(!M.yourBall){M.rivalFormation=rivalFormation(M);M.look=pickWeighted(offenseWeights(M,null))}
 }
 const charge=(M,n)=>{M.momentum=Math.max(0,Math.min(100,M.momentum+n))};
 function tire(M,mine,theirs,youWon){

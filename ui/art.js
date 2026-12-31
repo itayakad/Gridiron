@@ -38,23 +38,30 @@ const SPOT={
 const FAR={EDGE1:[108,0],DT1:[160,0],DT3:[195,0],DT2:[230,0],EDGE2:[282,0],LB1:[134,-24],LB2:[195,-26],LB3:[256,-24],CB3:[78,-14],CB1:[40,-10],CB2:[350,-10],S1:[158,-50],S2:[238,-50]};
 // where the free safety goes. left and right are the offense's.
 const SAFETY={near:{box:[230,48],left:[318,86],right:[72,86]},far:{box:[165,-30],left:[70,-46],right:[318,-46]}};
+// In the huddle nobody has lined up yet: the whole squad, loosely grouped by job.
+const HUDDLE={near:{off:[['TE2','LT','LG','C','RG','RT','TE1'],['WR1','WR3','QB','RB','WR4','WR2']],def:[['EDGE2','DT2','DT3','DT1','EDGE1'],['CB2','S2','LB3','LB2','LB1','S1','CB3','CB1']]},
+  far:[['EDGE1','DT1','DT3','DT2','EDGE2'],['CB3','LB1','LB2','LB3','CB2'],['CB1','S1','S2']]};
+function huddle(team,sd,slot){
+  const rows=team==='you'?HUDDLE.near[sd]:HUDDLE.far,r=rows.findIndex(l=>l.includes(slot)),l=rows[r],i=l.indexOf(slot),gap=team==='you'?Math.min(56,366/l.length):58;
+  const y=team==='you'?276+r*50:206-r*27;
+  return{x:195+(i-(l.length-1)/2)*gap,y,k:team==='you'?.62+r*.06:.58-r*.05};
+}
 export function place(team,sd,slot,help){
+  if(help==='huddle')return huddle(team,sd,slot);
   const move=slot==='S1'&&SAFETY[team==='you'?'near':'far'][help];
   if(team==='you'){const[x,y]=move||SPOT[sd][slot];return{x,y:270+y,k:.66+y*.0016}}
   const[x,y]=sd==='def'?move||FAR[slot]:[390-SPOT.off[slot][0],-SPOT.off[slot][1]*.55];
   return{x:195+(x-195)*.94,y:204+y,k:.6+y*.0022};
 }
-// overhead picture of a formation, for the audible picker
-export const diagram=(sd,slots)=>`<svg viewBox="0 0 390 128" aria-hidden="true">${slots.map(s=>{const[x,y]=SPOT[sd][s];return`<circle cx="${x}" cy="${sd==='off'?30+y:98-y*.8}" r="14" fill="currentColor"/>`}).join('')}<rect y="${sd==='off'?0:122}" width="390" height="6" rx="3" fill="currentColor" opacity=".45"/></svg>`;
 const player=(team,sd,slot,help)=>{const p=place(team,sd,slot,help);
   return`<g class="p ${team}" data-s="${slot}" transform="translate(${p.x} ${p.y}) scale(${p.k.toFixed(3)})">${el(0,1,25,6,'#0b3b22','opacity=".45"')}<ellipse class="ring" cy="1" rx="31" ry="10" fill="none" stroke-width="5"/><g class="b">${figure(slot,team,team==='you')}</g></g>`};
 export const players=(team,sd,slots,help)=>slots.map(s=>[place(team,sd,s,help).y,player(team,sd,s,help)]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('');
 const heat=e=>e<35?'#ff5a3c':e<65?'#ffd23c':'#8ff0ae';
 // a rating worn over the jersey number, and the line between two players in a battle
 const TINT={up:['#8ff0ae','#0b3b22'],dn:['#ff9d85','#3a0d02'],even:['#fff','#1b2440']};
-export function badge(team,sd,slot,help,n,tone='even'){
-  const p=place(team,sd,slot,help),[f,t]=TINT[tone];
-  return`<g transform="translate(${p.x} ${(p.y-26*p.k).toFixed(1)})"><rect x="-14" y="-10" width="28" height="20" rx="8" fill="${f}" stroke="${INK}" stroke-width="1.500"/><text y="6" font-size="17" text-anchor="middle" fill="${t}">${n}</text></g>`;
+export function badge(team,sd,slot,help,n,tone='even',label=''){
+  const p=place(team,sd,slot,help),[f,t]=TINT[tone],w=label?label.length*8+27:28;
+  return`<g transform="translate(${p.x.toFixed(1)} ${(p.y-26*p.k).toFixed(1)})"><rect x="${-w/2}" y="-10" width="${w}" height="20" rx="8" fill="${f}" stroke="${INK}" stroke-width="1.500"/><text y="${label?5:6}" font-size="${label?14:17}" text-anchor="middle" fill="${t}">${label?label+' ':''}${n}</text></g>`;
 }
 export function link(sd,you,them,help,tone){
   const a=place('you',sd,you,sd==='def'?help:''),b=place('rival',sd==='off'?'def':'off',them,sd==='off'?help:'');
