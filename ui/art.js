@@ -34,21 +34,34 @@ export function coach(kind){
 // Positions in view units, eleven a side. Your team is near the camera, seen from behind; rivals face you.
 const SPOT={
   off:{LT:[121,0],LG:[158,0],C:[195,0],RG:[232,0],RT:[269,0],TE1:[306,0],TE2:[84,0],WR1:[24,4],WR2:[366,4],WR3:[72,20],WR4:[318,20],QB:[195,54],RB:[244,68]},
-  def:{EDGE1:[108,0],DT1:[158,0],DT3:[195,2],DT2:[232,0],EDGE2:[282,0],LB1:[126,42],LB2:[195,46],LB3:[264,42],CB3:[322,30],CB1:[26,8],CB2:[364,8],S1:[152,88],S2:[240,88]}};
-const FAR={EDGE1:[108,0],DT1:[160,0],DT3:[195,0],DT2:[230,0],EDGE2:[282,0],LB1:[134,-24],LB2:[195,-26],LB3:[256,-24],CB3:[312,-14],CB1:[40,-10],CB2:[350,-10],S1:[158,-50],S2:[238,-50]};
-export function place(team,sd,slot){
-  if(team==='you'){const[x,y]=SPOT[sd][slot];return{x,y:270+y,k:.66+y*.0016}}
-  const[x,y]=sd==='def'?FAR[slot]:[390-SPOT.off[slot][0],-SPOT.off[slot][1]*.55];
+  def:{EDGE1:[282,0],DT1:[232,0],DT3:[195,2],DT2:[158,0],EDGE2:[108,0],LB1:[264,42],LB2:[195,46],LB3:[126,42],CB3:[322,30],CB1:[364,8],CB2:[26,8],S1:[240,88],S2:[152,88]}};
+const FAR={EDGE1:[108,0],DT1:[160,0],DT3:[195,0],DT2:[230,0],EDGE2:[282,0],LB1:[134,-24],LB2:[195,-26],LB3:[256,-24],CB3:[78,-14],CB1:[40,-10],CB2:[350,-10],S1:[158,-50],S2:[238,-50]};
+// where the free safety goes. left and right are the offense's.
+const SAFETY={near:{box:[230,48],left:[318,86],right:[72,86]},far:{box:[165,-30],left:[70,-46],right:[318,-46]}};
+export function place(team,sd,slot,help){
+  const move=slot==='S1'&&SAFETY[team==='you'?'near':'far'][help];
+  if(team==='you'){const[x,y]=move||SPOT[sd][slot];return{x,y:270+y,k:.66+y*.0016}}
+  const[x,y]=sd==='def'?move||FAR[slot]:[390-SPOT.off[slot][0],-SPOT.off[slot][1]*.55];
   return{x:195+(x-195)*.94,y:204+y,k:.6+y*.0022};
 }
 // overhead picture of a formation, for the audible picker
 export const diagram=(sd,slots)=>`<svg viewBox="0 0 390 128" aria-hidden="true">${slots.map(s=>{const[x,y]=SPOT[sd][s];return`<circle cx="${x}" cy="${sd==='off'?30+y:98-y*.8}" r="14" fill="currentColor"/>`}).join('')}<rect y="${sd==='off'?0:122}" width="390" height="6" rx="3" fill="currentColor" opacity=".45"/></svg>`;
-const player=(team,sd,slot)=>{const p=place(team,sd,slot);
+const player=(team,sd,slot,help)=>{const p=place(team,sd,slot,help);
   return`<g class="p ${team}" data-s="${slot}" transform="translate(${p.x} ${p.y}) scale(${p.k.toFixed(3)})">${el(0,1,25,6,'#0b3b22','opacity=".45"')}<ellipse class="ring" cy="1" rx="31" ry="10" fill="none" stroke-width="5"/><g class="b">${figure(slot,team,team==='you')}</g></g>`};
-export const players=(team,sd,slots)=>slots.map(s=>[place(team,sd,s).y,player(team,sd,s)]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('');
+export const players=(team,sd,slots,help)=>slots.map(s=>[place(team,sd,s,help).y,player(team,sd,s,help)]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('');
 const heat=e=>e<35?'#ff5a3c':e<65?'#ffd23c':'#8ff0ae';
-export function bar(team,sd,slot,energy){
-  const p=place(team,sd,slot),y=p.y+(team==='rival'?6:9);
+// a rating worn over the jersey number, and the line between two players in a battle
+const TINT={up:['#8ff0ae','#0b3b22'],dn:['#ff9d85','#3a0d02'],even:['#fff','#1b2440']};
+export function badge(team,sd,slot,help,n,tone='even'){
+  const p=place(team,sd,slot,help),[f,t]=TINT[tone];
+  return`<g transform="translate(${p.x} ${(p.y-26*p.k).toFixed(1)})"><rect x="-14" y="-10" width="28" height="20" rx="8" fill="${f}" stroke="${INK}" stroke-width="1.500"/><text y="6" font-size="17" text-anchor="middle" fill="${t}">${n}</text></g>`;
+}
+export function link(sd,you,them,help,tone){
+  const a=place('you',sd,you,sd==='def'?help:''),b=place('rival',sd==='off'?'def':'off',them,sd==='off'?help:'');
+  return`<path d="M${a.x} ${(a.y-46*a.k).toFixed(1)}L${b.x} ${(b.y-10).toFixed(1)}" stroke="${INK}" stroke-width="7" stroke-linecap="round" opacity=".5"/><path d="M${a.x} ${(a.y-46*a.k).toFixed(1)}L${b.x} ${(b.y-10).toFixed(1)}" stroke="${TINT[tone][0]}" stroke-width="3.500" stroke-linecap="round"/>`;
+}
+export function bar(team,sd,slot,energy,help){
+  const p=place(team,sd,slot,help),y=p.y+(team==='rival'?6:9);
   return`<g transform="translate(${p.x} ${y}) scale(${(p.k*1.12).toFixed(2)})"><rect x="-19" y="-4" width="38" height="8" rx="4" fill="#0b1c33"/><rect x="-17" y="-2" width="${(34*energy/100).toFixed(1)}" height="4" rx="2" fill="${heat(energy)}"/></g>`;
 }
 // --- the field, in perspective. d is yards ahead of the line of scrimmage, which always sits at y 228.

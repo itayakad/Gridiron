@@ -7,29 +7,29 @@ export const posOf=slot=>({LT:'T',RT:'T',LG:'G',RG:'G'})[slot]??slot.replace(/\d
 export const SLOTS={off:['QB','RB','WR1','WR2','WR3','TE1','LT','LG','C','RG','RT','TE2','WR4'],
   def:['EDGE1','EDGE2','DT1','DT2','LB1','LB2','LB3','CB1','CB2','S1','S2','DT3','CB3']};
 export const SUBS=['TE2','WR4','DT3','CB3'];
-const pl=(slot,name,ovr)=>({slot,pos:posOf(slot),name,ovr,energy:100});
+const men=(sd,names,ovrs)=>({men:SLOTS[sd].map((slot,i)=>({slot,pos:posOf(slot),name:names[i],ovr:ovrs[i],energy:100}))});
+const roll=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+// Every rival has two stars and two soft spots on each side of the ball. Finding them is the game.
+function scout(n){
+  const o=Array.from({length:n},()=>roll(81,87)),order=[...o.keys()].slice(0,11).sort(()=>Math.random()-.5);
+  order.slice(0,2).forEach(i=>o[i]=roll(90,94));order.slice(2,4).forEach(i=>o[i]=roll(70,75));return o;
+}
 export const createTeams=()=>({
- u:{off:{men:[pl('QB','Dex Cannon',86),pl('RB','Moose Tully',88),pl('WR1','Jet Rollins',85),pl('WR2','Zip Carter',82),pl('WR3','Theo Banks',79),
-    pl('TE1','Ollie Marsh',84),pl('LT','Hank Dorsey',83),pl('LG','Big Lou Pratt',85),pl('C','Walt Kemp',81),pl('RG','Ike Boone',80),
-    pl('RT','Roy Haskins',82),pl('TE2','Gabe Holt',81),pl('WR4','Nico Vale',80)]},
-  def:{men:[pl('EDGE1','Dash Mercer',86),pl('EDGE2','Bram Tate',81),pl('DT1','Tank Osei',83),pl('DT2','Moe Banner',84),pl('LB1','Cole Finch',82),
-    pl('LB2','Rook Vance',88),pl('LB3','Jax Dunmore',80),pl('CB1','Ace Lomax',86),pl('CB2','Trey Noble',80),pl('S1','Sy Palmer',85),
-    pl('S2','Reed Avery',81),pl('DT3','Gus Pell',80),pl('CB3','Kip Dawson',81)]}},
- r:{off:{men:[pl('QB','Vic Storm',88),pl('RB','Gus Grady',87),pl('WR1','Kit Marlow',90),pl('WR2','Ty Voss',86),pl('WR3','Ash Pike',84),
-    pl('TE1','Abe Stone',84),pl('LT','Rex Hollis',87),pl('LG','Bram Yost',84),pl('C','Ned Falk',86),pl('RG','Curt Zeller',85),
-    pl('RT','Milt Crane',84),pl('TE2','Hal Brandt',84),pl('WR4','Dov Lark',84)]},
-  def:{men:[pl('EDGE1','Nix Ramsey',89),pl('EDGE2','Shep Conroy',85),pl('DT1','Bo Hatchet',88),pl('DT2','Otto Krall',86),pl('LB1','Gil Rusk',85),
-    pl('LB2','Cy Draper',87),pl('LB3','Wes Tolan',84),pl('CB1','Zed Quill',87),pl('CB2','Milo Kerr',84),pl('S1','Lane Frost',87),
-    pl('S2','Cade Orr',84),pl('DT3','Judd Knox',84),pl('CB3','Sol Reece',85)]}}});
+ u:{off:men('off',['Dex Cannon','Moose Tully','Jet Rollins','Zip Carter','Theo Banks','Ollie Marsh','Hank Dorsey','Big Lou Pratt','Walt Kemp','Ike Boone','Roy Haskins','Gabe Holt','Nico Vale'],
+      [83,91,89,76,81,85,81,90,84,75,83,79,80]),
+    def:men('def',['Dash Mercer','Bram Tate','Tank Osei','Moe Banner','Cole Finch','Rook Vance','Jax Dunmore','Ace Lomax','Trey Noble','Sy Palmer','Reed Avery','Gus Pell','Kip Dawson'],
+      [91,78,81,87,80,90,77,89,75,86,81,82,80])},
+ r:{off:men('off',['Vic Storm','Gus Grady','Kit Marlow','Ty Voss','Ash Pike','Abe Stone','Rex Hollis','Bram Yost','Ned Falk','Curt Zeller','Milt Crane','Hal Brandt','Dov Lark'],scout(13)),
+    def:men('def',['Nix Ramsey','Shep Conroy','Bo Hatchet','Otto Krall','Gil Rusk','Cy Draper','Wes Tolan','Zed Quill','Milo Kerr','Lane Frost','Cade Orr','Judd Knox','Sol Reece'],scout(13))}});
 export const COACH={off:'Ray Dunn',def:'Marge Okafor'};
 
 // The full playbook: 24 plays a side, six of each type. A play brings its own formation.
-// key: the three players who power it.
-const book=(side,rows)=>rows.map(([name,type,formation,...key])=>({id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),side,name,type,formation,key}));
+// key: the three players who power it. On defense, help is where the free safety goes.
+const book=(side,rows)=>rows.map(([name,type,formation,...key])=>({id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),side,name,type,formation,key:key.slice(0,3),...(key[3]&&{help:key[3]})}));
 export const PLAYS=[...book('off',[
   ['Power','RUN','Heavy','RB','RG','RT'],['Lead Iso','RUN','Heavy','RB','C','TE2'],
   ['Counter','RUN','Heavy','RB','LG','TE1'],['Inside Zone','RUN','Base','RB','C','LG'],
-  ['Toss Sweep','RUN','Base','RB','LT','WR2'],['Outside Zone','RUN','Spread','RB','RT','RG'],
+  ['Toss Sweep','RUN','Base','RB','LT','WR1'],['Outside Zone','RUN','Spread','RB','RT','RG'],
   ['Stick','SHORT','Heavy','QB','TE1','TE2'],['Hitch','SHORT','Base','QB','WR1','WR3'],
   ['Quick Out','SHORT','Base','QB','WR2','RT'],['Slants','SHORT','Spread','QB','WR1','WR4'],
   ['Mesh','SHORT','Spread','QB','WR3','WR2'],['Bubble Screen','SHORT','Spread','WR4','WR3','LT'],
@@ -40,20 +40,21 @@ export const PLAYS=[...book('off',[
   ['Sail','LONG','Base','QB','WR2','TE1'],['Post-Wheel','LONG','Spread','QB','WR1','RB'],
   ['PA Crossers','LONG','Spread','QB','WR4','LT'],['Air Six','LONG','Spread','QB','WR2','RG']]),
 ...book('def',[
-  ['Tampa 2','ZONE','Stacked','LB2','CB1','S1'],['Cover 2','ZONE','Base','S1','S2','LB3'],
-  ['Cover 3','ZONE','Base','S1','CB1','CB2'],['Cover 4','ZONE','Nickel','S1','S2','CB3'],
-  ['Cover 6','ZONE','Nickel','S2','CB2','CB3'],['Cover 3 Cloud','ZONE','Nickel','CB1','S1','LB1'],
-  ['Double-A Gap','BLITZ','Stacked','LB2','LB3','DT3'],['Inside Blitz','BLITZ','Stacked','DT1','DT2','LB2'],
-  ['Edge Blitz','BLITZ','Base','EDGE1','EDGE2','DT1'],['Safety Blitz','BLITZ','Base','S2','LB1','EDGE2'],
-  ['Slot Blitz','BLITZ','Nickel','CB3','EDGE1','LB2'],['Cover 0 Blitz','BLITZ','Nickel','CB1','EDGE1','DT2'],
-  ['Fire Zone','ZBLITZ','Stacked','LB2','EDGE1','S1'],['Cross Dog','ZBLITZ','Stacked','LB1','DT1','DT3'],
-  ['NCAA Blitz','ZBLITZ','Stacked','LB3','EDGE2','CB1'],['Sim Pressure','ZBLITZ','Base','LB1','DT2','S2'],
-  ['Three Deep','ZBLITZ','Base','EDGE2','LB3','CB2'],['Five Under','ZBLITZ','Nickel','CB3','LB2','S2'],
-  ['Press Man','MAN','Stacked','CB1','CB2','EDGE1'],['Cover 1','MAN','Base','CB1','CB2','S1'],
-  ['Cover 0 Man','MAN','Base','CB2','LB1','LB2'],['Match Man','MAN','Nickel','CB3','CB1','S2'],
-  ['Cover 2 Man','MAN','Nickel','CB3','S1','CB2'],['Robber','MAN','Nickel','LB1','S2','CB1']])];
-export const playById=id=>PLAYS.find(p=>p.id===id);
+  ['Tampa 2','ZONE','Stacked','LB2','CB1','S1','deep'],['Cover 2','ZONE','Base','S1','S2','LB3','deep'],
+  ['Cover 3','ZONE','Base','S1','CB1','CB2','box'],['Cover 4','ZONE','Nickel','S1','S2','CB3','deep'],
+  ['Cover 6','ZONE','Nickel','S2','CB2','CB3','right'],['Cover 3 Cloud','ZONE','Nickel','CB1','S1','LB1','left'],
+  ['Double-A Gap','BLITZ','Stacked','LB2','LB3','DT3','box'],['Inside Blitz','BLITZ','Stacked','DT1','DT2','LB2','deep'],
+  ['Edge Blitz','BLITZ','Base','EDGE1','EDGE2','DT1','left'],['Safety Blitz','BLITZ','Base','S2','LB1','EDGE2','box'],
+  ['Slot Blitz','BLITZ','Nickel','CB3','EDGE1','LB2','right'],['Cover 0 Blitz','BLITZ','Nickel','CB1','EDGE1','DT2','box'],
+  ['Fire Zone','ZBLITZ','Stacked','LB2','EDGE1','S1','box'],['Cross Dog','ZBLITZ','Stacked','LB1','DT1','DT3','left'],
+  ['NCAA Blitz','ZBLITZ','Stacked','LB3','EDGE2','CB1','right'],['Sim Pressure','ZBLITZ','Base','LB1','DT2','S2','deep'],
+  ['Three Deep','ZBLITZ','Base','EDGE2','LB3','CB2','box'],['Five Under','ZBLITZ','Nickel','CB3','LB2','S2','deep'],
+  ['Press Man','MAN','Stacked','CB1','CB2','EDGE1','right'],['Cover 1','MAN','Base','CB1','CB2','S1','deep'],
+  ['Cover 0 Man','MAN','Base','CB2','LB1','LB2','box'],['Match Man','MAN','Nickel','CB3','CB1','S2','left'],
+  ['Cover 2 Man','MAN','Nickel','CB3','S1','CB2','deep'],['Robber','MAN','Nickel','LB1','S2','CB1','box']])];
+const INDEX=new Map(PLAYS.map(p=>[p.id,p]));
+export const playById=id=>INDEX.get(id);
 export const FAVORITES=9;
 export const defaultBook=()=>({
   off:['power','inside-zone','stick','slants','pa-boot','y-cross','drive','four-verts','pa-crossers'],
-  def:['cover-3','cover-4','inside-blitz','slot-blitz','fire-zone','cross-dog','three-deep','cover-1','match-man']});
+  def:['cover-3','cover-4','inside-blitz','slot-blitz','cross-dog','sim-pressure','three-deep','cover-1','match-man']});
