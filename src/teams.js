@@ -1,4 +1,5 @@
 // Rosters, plays and display names.
+import {LEFT} from './rules.js';
 export const NAME={RUN:'Run',SHORT:'Short pass',MIDDLE:'Middle pass',LONG:'Long pass',ZONE:'Zone',BLITZ:'Blitz',ZBLITZ:'Zone blitz',MAN:'Man'};
 // Twelve positions. A slot is one spot in the lineup: LT and RT are both tackles, so any tackle can fill either.
 export const POSITION={QB:'Quarterback',RB:'Running back',WR:'Receiver',TE:'Tight end',T:'Tackle',G:'Guard',C:'Center',EDGE:'Edge',DT:'Defensive tackle',LB:'Linebacker',CB:'Cornerback',S:'Safety'};
@@ -24,12 +25,12 @@ export const createTeams=()=>({
 export const COACH={off:'Ray Dunn',def:'Marge Okafor'};
 
 // The full playbook: 24 plays a side, six of each type. A play brings its own formation.
-// key: the three players who power it. A run is the back and two blockers; a pass is the passer, the one receiver it's designed for, and a blocker. On defense, help is where the free safety goes.
-const book=(side,rows)=>rows.map(([name,type,formation,...key])=>({id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),side,name,type,formation,key:key.slice(0,3),...(key[3]&&{help:key[3]})}));
+// key: the three players who power it. A run is the back and two blockers; a pass is the passer, the one receiver it's designed for, and a blocker. On a run, dir is the way it goes. On defense, help is where the free safety goes.
+const book=(side,rows)=>rows.map(([name,type,formation,...key])=>({id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),side,name,type,formation,key:key.slice(0,3),...(key[3]&&{[side==='def'?'help':'dir']:key[3]})}));
 export const PLAYS=[...book('off',[
-  ['Power','RUN','Heavy','RB','RG','RT'],['Lead Iso','RUN','Heavy','RB','C','TE2'],
-  ['Counter','RUN','Heavy','RB','LG','TE1'],['Inside Zone','RUN','Base','RB','C','LG'],
-  ['Toss Sweep','RUN','Base','RB','LT','WR1'],['Outside Zone','RUN','Spread','RB','RT','RG'],
+  ['Power','RUN','Heavy','RB','RG','RT','right'],['Lead Iso','RUN','Heavy','RB','C','RG','middle'],
+  ['Counter','RUN','Heavy','RB','LG','TE2','left'],['Inside Zone','RUN','Base','RB','C','LG','middle'],
+  ['Toss Sweep','RUN','Base','RB','LT','WR1','left'],['Outside Zone','RUN','Spread','RB','RT','RG','right'],
   ['Stick','SHORT','Heavy','QB','TE2','RG'],['Hitch','SHORT','Base','QB','WR1','LG'],
   ['Quick Out','SHORT','Base','QB','WR2','RT'],['Slants','SHORT','Spread','QB','WR1','LT'],
   ['Mesh','SHORT','Spread','QB','WR3','RG'],['Bubble Screen','SHORT','Spread','QB','WR4','LT'],
@@ -54,6 +55,7 @@ export const PLAYS=[...book('off',[
   ['Cover 2 Man','MAN','Nickel','CB3','S1','CB2','deep'],['Robber','MAN','Nickel','LB1','S2','CB1','box']])];
 // the one player an offensive play is designed for
 export const target=p=>p.key.find(k=>/^(RB|WR|TE)/.test(k));
+export const direction=p=>p.dir??(LEFT.includes(target(p))?'left':'right');
 const INDEX=new Map(PLAYS.map(p=>[p.id,p]));
 export const playById=id=>INDEX.get(id);
 export const FAVORITES=9;

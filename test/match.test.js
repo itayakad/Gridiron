@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,audibles,outlook,currentPlay,clockExpired,rankCalls,battles,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
 import {OFF,DEF,HELP,FORMS,winProb,snap,foeOf,adjust,flagRisk} from '../src/rules.js';
-import {PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
+import {direction,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
 
 const any=a=>a[Math.floor(Math.random()*a.length)];
 function playGame(opts,policy,tally){
@@ -30,6 +30,12 @@ const auto=M=>autoDecide({...M,momentum:0,down:Math.min(M.down,3)});
 const rate=(o,p,n=250,t)=>{let w=0;for(let i=0;i<n;i++){const M=playGame(typeof o==='function'?o():o,p,t);w+=M.you>M.rival}return w/n};
 const pc=x=>(x*100).toFixed(0)+'%';
 
+test('every offensive play goes somewhere, and its blockers are on that side',()=>{
+  const L=['LT','LG','TE2','WR1'],R=['RT','RG','TE1','WR2'],runs=PLAYS.filter(p=>p.type==='RUN');
+  for(const p of PLAYS.filter(p=>p.side==='off'))assert.ok(['left','middle','right'].includes(direction(p)),p.name);
+  for(const p of runs){const k=p.key.slice(1);if(p.dir==='left')assert.ok(k.every(x=>L.includes(x)),p.name);else if(p.dir==='right')assert.ok(k.every(x=>R.includes(x)),p.name);else assert.ok(k.includes('C'),p.name)}
+  for(const d of['left','middle','right'])assert.equal(runs.filter(p=>p.dir===d).length,2);
+});
 test('every player always has someone across from him who is on the field',()=>{
   const on=(sd,f)=>SLOTS[sd].filter(s=>SUBS.includes(s)?s===FORMS[sd][f].in:s!==FORMS[sd][f].out);
   for(const d in FORMS.def)for(const p of PLAYS.filter(p=>p.side==='off')){

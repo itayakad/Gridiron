@@ -53,7 +53,7 @@ export function foeOf(slot,type,form){
 // Rating points a defender gains or loses for the job he is stuck with.
 const JOB={catch:{WR:{LB:-9,S:-4},TE:{CB:-3,LB:-1},RB:{S:1}},block:{OL:{},TE:{CB:-9,S:-6},WR:{LB:4,S:1}},carry:{RB:{S:-3}}};
 const group=slot=>/^(LT|LG|C|RG|RT)$/.test(slot)?'OL':slot.replace(/\d/,'');
-export const LEFT=['WR1','WR3','TE2'],RIGHT=['WR2','WR4','TE1'];
+export const LEFT=['WR1','WR3','TE2'],RIGHT=['WR2','WR4','TE1','RB'];
 // A double takes away one receiver. Nobody is left to help on the far side of the field.
 export const DOUBLED={left:'WR1',right:'WR2'};
 // The free safety is the visible tell. deep: he sits back. box: he comes up to stop the run. left / right: he doubles the receiver on that side.

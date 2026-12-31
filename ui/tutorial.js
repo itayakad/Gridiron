@@ -5,7 +5,8 @@ export async function teach({scene,say,act,played,onResult}){
   await say("Welcome, coach! I'm Ray, your offensive coordinator. Let's run a drive together.");
   await say("Every snap starts in the <b>huddle</b>. The numbers are player ratings. <b>Green</b> is good for you. <b>Red</b> is bad.",'#scene');
   await say("Look here. Their tackle is only a 73, and he lines up across from Pratt, your 90 guard. Let's run right at him.",[them('DT1'),you('LG')]);
-  await act("Tap <b>Inside Zone</b>. It gives the ball to Tully, right behind Pratt.",play('inside-zone'));
+  await say("Each card shows who the play is for, and the <b>arrow is where it goes</b>: <i class='left'></i> left, <i class='middle'></i> up the middle, or <i class='right'></i> right.",'#main');
+  await act("Tap <b>Inside Zone</b>. The arrow says Tully runs <i class='middle'></i> up the middle, following Pratt.",play('inside-zone'));
   await say("Now they line up, and this tells you how. <b>Tough to pass on</b> means they brought in an extra pass defender, so there's less muscle to stop a run.",'#look');
   await say("These are your <b>three matchups</b>: your player on the left, his man on the right. Win these and you'll probably win the snap.",'.legs3');
   onResult(async()=>{
@@ -15,11 +16,11 @@ export async function teach({scene,say,act,played,onResult}){
   await act("All green. <b>Snap it!</b>",'#snap');await played();
 
   scene('double');
-  await act("8 yards! Now a pass. The name in gold is <b>who it goes to</b>, and the arrow is his side of the field. Rollins is your best receiver, so tap <b>Slants</b>.",play('slants'));
+  await act("8 yards! Now a pass. Rollins is your best receiver. Tap <b>Slants</b>, which goes to him on the <i class='left'></i> left.",play('slants'));
   await say("Uh oh. The <b>red D</b> means Rollins is double-teamed. Their safety slid over to help cover him.",[you('WR1'),them('S1')]);
   await say("But that safety can't be in two places. When they double one side, the <b>other side is open</b>.",'#look');
   await act("You can change the play once before the snap. Tap <b>Audible</b>.",'#audible');
-  await act("Look for an arrow pointing to the open side. <b>PA Crossers</b> goes to Vale, on the right.",play('pa-crossers'));
+  await act("The right side is open, so find an arrow pointing <i class='right'></i> right. <b>PA Crossers</b> goes to Vale.",play('pa-crossers'));
   await say("That took <b>5 seconds</b> off the play clock. Do it too late and you risk a flag.",'#clock');
   await act("Much better. <b>Snap it!</b>",'#snap');await played();
 

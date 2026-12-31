@@ -1,7 +1,7 @@
 // Draws the match and plays back its events. All rules live in src/.
 import * as Art from './art.js';
-import {OFF,DEF,FORMS,effective,coachOdds,PLAY_CLOCK,AUDIBLE_COST,flagRisk,LEFT,RIGHT,DOUBLED} from '../src/rules.js';
-import {target,NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
+import {OFF,DEF,FORMS,effective,coachOdds,PLAY_CLOCK,AUDIBLE_COST,flagRisk,DOUBLED} from '../src/rules.js';
+import {target,direction,NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
 import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,rating,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,battles,coverage,numbers,lookOf,audible,canAudible,currentPlay,audibles,clockExpired,quarter,isOvertime,ASKS} from '../src/match.js';
 
 import {tutorialMatch,stage} from '../src/tutorial.js';
@@ -83,9 +83,9 @@ const doubledSlot=()=>V.step==='set'?DOUBLED[lookOf(V).help]:null; // on the off
 const DBL='<i class="dbl">D</i>';
 function goes(p,plain=false){
   if(p.side==='def'){const w=p.help==='deep'?'Safety deep':p.help==='box'?'Safety front':`Doubles ${last(player(M.teams.r.off,DOUBLED[p.help]).name)}`;return w}
-  const k=target(p),name=last(player(M.teams.u.off,k).name);if(plain)return'to '+name;
-  const d=V.yourBall&&k===doubledSlot(),run=p.type==='RUN';
-  return`<span class="to">${!run&&LEFT.includes(k)&&!d?'<i class="lt"></i>':''}${name}${d?DBL:!run&&RIGHT.includes(k)?'<i class="rt"></i>':''}</span>`;
+  const k=target(p),name=last(player(M.teams.u.off,k).name);if(plain)return`${p.type==='RUN'?'by':'to'} ${name}, ${direction(p)}`;
+  const way=direction(p),arrow=`<i class="${way}"></i>`;
+  return`<span class="to">${way==='left'?arrow:''}${name}${way==='left'?'':arrow}${V.yourBall&&k===doubledSlot()?DBL:''}</span>`;
 }
 function draw(){
   $('you').textContent=V.you;$('rival').textContent=V.rival;
@@ -307,7 +307,7 @@ function guide(){
   <p><b>3. Snap or audible.</b> Like the matchups? Snap it. If not, audible once to another favorite the same players can run.</p>
   <p><b>Formations:</b> a linebacker can't keep up with a receiver. A cornerback can't stop a big tight end's block. More blockers than defenders up front helps a run.</p>
   <p><b>Their safety</b> is the tell. Up front, he stops the run but leaves deep passes open. A <b>red D</b> marks a receiver he's doubling. Leave him alone and throw to the other side.</p>
-  <p><b>Play cards</b> show in gold who the play is designed for, with an arrow for his side of the field.</p>
+  <p><b>Play cards</b> show in gold who the play is designed for, and the arrow is where it goes: <i class="left"></i> left, <i class="middle"></i> up the middle or <i class="right"></i> right.</p>
   <p><b>The surprise:</b> you never see their actual call. A blitz overwhelms your line but leaves receivers alone. Zone covers receivers but gives your passer time. Man follows everyone. A zone blitz stuffs runs but gives up short passes.</p>
   <p><b>They study you.</b> Lean on one play or one player and they prepare for it.</p>
   <p><b>Defense:</b> they line up first, then you make your call. Their quarterback may audible when he sees it. You can answer with an audible of your own.</p>
