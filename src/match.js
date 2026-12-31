@@ -48,14 +48,14 @@ export const canTrick=M=>!M.over&&M.momentum>=100&&M.step==='call';
 const bySlot=(u,slot)=>{for(const p of u.men)if(p.slot===slot)return p};
 // average advantage of the offense across its three battles
 function margin(o,d,play,form,look){
-  let e=0;for(const k of play.key){const f=foeOf(k,play.type,look.formation);e+=effective(bySlot(o,k))-effective(bySlot(d,f))-adjust(k,f,play.type,form,look)}
+  let e=0;for(const k of play.key){const f=foeOf(k,play.type,look.formation,play.way);e+=effective(bySlot(o,k))-effective(bySlot(d,f))-adjust(k,f,play.type,form,look,play.way)}
   return e/play.key.length;
 }
 // The same battles, spelled out from your point of view. look without a type is only what you can see before the snap.
 export function battles(M,play=currentPlay(M),look=lookOf(M)){
   const mine=M.yourBall,o=mine?unit(M):rivalUnit(M),d=mine?rivalUnit(M):unit(M),form=mine?play.formation:M.rivalFormation;
   return play.key.map(k=>{
-    const f=foeOf(k,play.type,look.formation),why=[],add=adjust(k,f,play.type,form,look,why),a=bySlot(o,k),b=bySlot(d,f);
+    const f=foeOf(k,play.type,look.formation,play.way),why=[],add=adjust(k,f,play.type,form,look,play.way,why),a=bySlot(o,k),b=bySlot(d,f);
     const A={slot:k,name:a.name,pos:a.pos,n:Math.round(effective(a))},B={slot:f,name:b.name,pos:b.pos,n:Math.min(99,Math.round(effective(b)+add))};
     const edge=mine?A.n-B.n:B.n-A.n,
       // the biggest reason that points the way the battle leans
@@ -73,12 +73,12 @@ const soft=(list,v,k=SHARP)=>{const w={};let top=-1e9;for(const p of list)top=Ma
 const share=w=>{const t=Object.values(w).reduce((a,b)=>a+b);return Object.entries(w).map(([k,v])=>[playById(k),v/t])};
 const NEUTRAL={formation:'Base',help:'deep'};
 const value=(M,o,d,play,form,look)=>worth(winProb(margin(o,d,play,form,look),play.type),play.type,M.down,M.dist);
-// They have watched your last calls. The same play, the same receiver or the same idea is what they prepare for.
+// They have watched your last calls. The same play, the same receiver or the same spot is what they prepare for.
 function expected(M,form){
   const own=M.book.off.map(playById).filter(p=>p.formation===form),list=own.length?own:options('off',form);
   const o=unit(M),d=rivalUnit(M),w=soft(list,p=>value(M,o,d,p,form,NEUTRAL),1.4);
   M.tape.off.forEach((id,i)=>{const old=playById(id),fresh=.5+i/M.tape.off.length;
-    for(const p of list){const same=p.key.filter(k=>k!=='QB'&&old.key.includes(k)).length;w[p.id]*=1+fresh*(p.id===id?5:.6*same+(p.type===old.type?.5:0))}});
+    for(const p of list){const same=p.key.filter(k=>k!=='QB'&&old.key.includes(k)).length;w[p.id]*=1+fresh*(p.id===id?5:.6*same+(p.type===old.type?.3:0)+(p.way===old.way?.4:0))}});
   return share(w).map(([p,q])=>[list.find(x=>x.id===p.id),q]);
 }
 // Their defense: every call they have, weighed against what they expect from this formation.

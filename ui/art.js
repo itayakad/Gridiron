@@ -130,3 +130,9 @@ export function stands(){
   for(let x=-300;x<690;x+=62)o+=rc(x,96,x%4?34:46,4,2,x%3?'#2458e6':'#f0522b');
   return o;
 }
+
+// where a play goes, as an arrow. Passes and inside runs go upfield; outside runs go around the edge.
+const TURN={left:-45,middle:0,right:45,'inside left':-45,'inside right':45,'outside left':-90,'outside right':90};
+export const arrow=way=>`<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(${TURN[way]} 12 12)" d="M12 21.500V4M4.500 11.500L12 4L19.500 11.500"/></svg>`;
+// how far a throw goes: one dot short, two medium, three long
+export const dots=n=>`<span class="dots" aria-hidden="true">${[1,2,3].map(i=>`<u class="${i<=n?'on':''}"></u>`).join('')}</span>`;

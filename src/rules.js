@@ -1,7 +1,7 @@
 // Pure rules: one-on-one battles, win odds, yardage, formations. No state, no drawing.
 export const OFF=['RUN','SHORT','MIDDLE','LONG'],DEF=['ZONE','BLITZ','ZBLITZ','MAN'];
 // How easy each type is with even battles (log odds). Deep balls are long shots that pay off big.
-export const EASE={RUN:-.1,SHORT:-.05,MIDDLE:-.5,LONG:-.8};
+export const EASE={RUN:-.1,SHORT:-.15,MIDDLE:-.5,LONG:-.8};
 export const EDGE=.115; // what one rating point of average advantage is worth
 export const winProb=(margin,type)=>1/(1+Math.exp(-(margin*EDGE+EASE[type])));
 // One roll decides the snap. Win it and you always gain; lose it and you never gain much. That is what the odds on screen mean.
@@ -38,11 +38,11 @@ export const FORMS={off:{Heavy:{blockers:7,out:'WR3',in:'TE2',tip:'Run +'},Base:
 export const kindOf=(slot,type)=>slot==='QB'?'read':type==='RUN'?(slot==='RB'?'carry':'block'):/^(LT|LG|C|RG|RT)$/.test(slot)?'protect':'catch';
 const ACROSS={LT:'EDGE1',LG:'DT1',RG:'DT2',RT:'EDGE2',WR1:'CB1',WR2:'CB2'};
 // Who meets this player, given the defense's formation. Fewer corners or safeties means someone is in the wrong job.
-export function foeOf(slot,type,form){
+export function foeOf(slot,type,form,way=''){
   const big=form==='Stacked',small=form==='Nickel';
   switch(slot){
     case'QB':return type==='SHORT'?'LB2':'S1';
-    case'RB':return type==='RUN'&&!big?'S1':'LB2';
+    case'RB':if(way.startsWith('outside'))return way.endsWith('left')?'LB1':'S1';return type==='RUN'&&!big?'S1':'LB2';
     case'C':return big?'DT3':type==='RUN'?'LB2':'DT1';
     case'WR3':case'TE2':return small?'CB3':'LB1';
     case'WR4':return big?'LB3':'S2';
@@ -61,17 +61,19 @@ export const HELP=['deep','box','left','right'];
 export const frontOf=(form,help)=>FORMS.def[form].front+(help==='box'?1:0);
 // d is what the offense knows of the defense: {formation,help}, plus {type,key} once the call is revealed.
 // Returns rating points for the defender. why collects [points, reason].
-export function adjust(slot,foe,type,offForm,d,why){
+export function adjust(slot,foe,type,offForm,d,way=LEFT.includes(slot)?'left':'right',why){
   const kind=kindOf(slot,type),add=(n,r)=>{if(n){v+=n;why?.push([n,r])}},run=type==='RUN';let v=0;
   add(JOB[kind]?.[group(slot)]?.[group(foe)]??0,'job');
   if(run)add(3*(frontOf(d.formation,d.help)-FORMS.off[offForm].blockers-1),'front');
+  // big bodies clog the middle and leave the edges; a light front is the other way around
+  if(run)add(way.startsWith('outside')?(d.formation==='Stacked'?-6:d.formation==='Nickel'?0:-2):(d.formation==='Stacked'?2:d.formation==='Nickel'?-2:0),'lane');
   if(kind==='carry'&&d.help==='deep')add(-4,'help');
   if(kind==='catch'||kind==='read'){
-    const long=type==='LONG',mid=type==='MIDDLE';
-    add(d.formation==='Stacked'?-3:d.formation==='Nickel'?1:0,'cover'); // one safety fewer, or one corner more
-    if(d.help==='deep')add(long?5:mid?1:-1,'help');
-    if(d.help==='box')add(long?-7:mid?-4:-1,'help');
-    if(kind==='catch'&&DOUBLED[d.help])add(slot===DOUBLED[d.help]?7:(d.help==='left'?RIGHT:LEFT).includes(slot)?-4:0,'help')
+    const long=type==='LONG',mid=type==='MIDDLE',center=way==='middle';
+    add(d.formation==='Stacked'?(mid?-5:-3):d.formation==='Nickel'?(mid?3:1):0,'cover'); // one safety fewer, or one corner more
+    if(d.help==='deep')add(long?(center?6:4):mid?(center?3:1):-3,'help');
+    if(d.help==='box')add(long?(center?-9:-6):mid?(center?-5:-3):1,'help');
+    if(kind==='catch'&&DOUBLED[d.help])add(slot===DOUBLED[d.help]?7:way===(d.help==='left'?'right':'left')?-4:0,'help')
   }
   if(d.type){
     const c={ZONE:{carry:-1,block:-2,protect:-4,catch:type==='SHORT'?1:3,read:2},
@@ -95,7 +97,7 @@ export const rest=(p,n)=>{p.energy=Math.min(100,p.energy+n)};
 export const PLAY_CLOCK=30,AUDIBLE_COST=5;
 // Changing the play late means rushing to the line. left: seconds on the clock once the audible is made.
 export const flagRisk=left=>left>=8?0:Math.min(.5,(8-left)*.07);
-export const SHIFT=.4; // chance the defense adjusts its call after your audible
+export const SHIFT=.6; // chance the defense adjusts its call after your audible
 export const THEIR_AUDIBLE=.5; // chance a rival offense that dislikes your look gets out of its play
 
 // Trick plays ignore the battles: huge upside, real risk.

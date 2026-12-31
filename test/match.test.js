@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,audibles,outlook,currentPlay,clockExpired,rankCalls,battles,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
 import {OFF,DEF,HELP,FORMS,winProb,snap,foeOf,adjust,flagRisk} from '../src/rules.js';
-import {direction,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
+import {PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
 
 const any=a=>a[Math.floor(Math.random()*a.length)];
 function playGame(opts,policy,tally){
@@ -30,16 +30,23 @@ const auto=M=>autoDecide({...M,momentum:0,down:Math.min(M.down,3)});
 const rate=(o,p,n=250,t)=>{let w=0;for(let i=0;i<n;i++){const M=playGame(typeof o==='function'?o():o,p,t);w+=M.you>M.rival}return w/n};
 const pc=x=>(x*100).toFixed(0)+'%';
 
-test('every offensive play goes somewhere, and its blockers are on that side',()=>{
-  const L=['LT','LG','TE2','WR1'],R=['RT','RG','TE1','WR2'],runs=PLAYS.filter(p=>p.type==='RUN');
-  for(const p of PLAYS.filter(p=>p.side==='off'))assert.ok(['left','middle','right'].includes(direction(p)),p.name);
-  for(const p of runs){const k=p.key.slice(1);if(p.dir==='left')assert.ok(k.every(x=>L.includes(x)),p.name);else if(p.dir==='right')assert.ok(k.every(x=>R.includes(x)),p.name);else assert.ok(k.includes('C'),p.name)}
-  for(const d of['left','middle','right'])assert.equal(runs.filter(p=>p.dir===d).length,2);
+test('two passes for each of the nine spots, and runs to all four lanes',()=>{
+  const n={};for(const p of PLAYS.filter(p=>p.side==='off'))n[(p.type==='RUN'?'':p.type+' ')+p.way]=(n[(p.type==='RUN'?'':p.type+' ')+p.way]??0)+1;
+  for(const t of['SHORT','MIDDLE','LONG'])for(const w of['left','middle','right'])assert.equal(n[t+' '+w],2,t+w);
+  for(const w of['inside left','inside right','outside left','outside right'])assert.ok(n[w]>=1,w);
+  assert.ok(PLAYS.every(p=>p.way!=='middle'||!p.key.some(k=>k==='WR1'||k==='WR2')),'a double never touches the middle');
+});
+test('each spot opens and closes with what they show',()=>{
+  const look=(formation,help='none')=>({formation,help}),pass=(t,w,d)=>adjust('WR3','CB3',t,'Base',d,w),run=(w,d)=>adjust('LG','DT1','RUN','Heavy',d,w);
+  assert.ok(run('outside left',look('Stacked'))<run('inside left',look('Stacked'))&&run('inside left',look('Nickel'))<run('outside left',look('Nickel')));
+  assert.ok(pass('LONG','middle',look('Base','box'))<pass('LONG','left',look('Base','box'))&&pass('LONG','middle',look('Base','deep'))>0&&pass('SHORT','middle',look('Base','deep'))<0);
+  assert.ok(pass('MIDDLE','middle',look('Stacked'))<0&&pass('MIDDLE','middle',look('Nickel'))>0);
+  assert.equal(pass('MIDDLE','middle',look('Base','left')),pass('MIDDLE','middle',look('Base','right')));
 });
 test('every player always has someone across from him who is on the field',()=>{
   const on=(sd,f)=>SLOTS[sd].filter(s=>SUBS.includes(s)?s===FORMS[sd][f].in:s!==FORMS[sd][f].out);
   for(const d in FORMS.def)for(const p of PLAYS.filter(p=>p.side==='off')){
-    const f=p.formation,foes=p.key.map(k=>foeOf(k,p.type,d));
+    const f=p.formation,foes=p.key.map(k=>foeOf(k,p.type,d,p.way));
     for(const x of foes)assert.ok(on('def',d).includes(x),`${p.name} ${f} ${d} ${x}`);assert.equal(new Set(foes).size,3,`${p.name} ${f} ${d}: ${foes}`)}
   for(const p of PLAYS)assert.equal(p.side==='def',HELP.includes(p.help),p.name);
 });
