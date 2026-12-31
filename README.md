@@ -1,6 +1,6 @@
 # Gridiron battle
 
-Turn-based football battles. Each snap: pick a formation, see how the rivals line up, then call one of its three plays. Three key players power each play and tire as you use them. You have 15 seconds a snap and one audible, which spends 5 of them to change formation. Good reads build momentum for a trick play, the coach can be asked three times a game, and either side of the ball can run on Auto.
+Turn-based football battles. Call a play from your nine favorites (or any of 24 a side), watch the rivals react, then let it snap or audible. Three key players power each play and tire as you use them. You have 15 seconds a snap and one audible, which spends 5 of them. Good reads build momentum for a trick play, the coach can be asked three times a game, and either side of the ball can run on Auto.
 
 ## Layout
 
@@ -17,10 +17,10 @@ Turn-based football battles. Each snap: pick a formation, see how the rivals lin
 ## Use
 
 ```js
-import {createMatch, chooseFormation, callPlay} from './src/match.js';
+import {createMatch, lineUp, snapBall} from './src/match.js';
 const match = createMatch({oc: 75, dc: 75});
-chooseFormation(match, 'Heavy');
-const events = callPlay(match, 0);
+lineUp(match, 'power');
+const events = snapBall(match);
 ```
 
 `npm start` serves the game locally (ES modules need a server). `npm test` runs the tests. Node 20+, no dependencies.

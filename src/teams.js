@@ -8,13 +8,29 @@ export const createTeams=()=>({
   def:{men:[pl('EDGE','Nix Ramsey',89),pl('DT','Bo Hatchet',88),pl('MLB','Cy Draper',86),pl('WLB','Gil Rusk',85),pl('CB1','Zed Quill',84),pl('CB2','Milo Kerr',83),pl('FS','Lane Frost',87),pl('NCB','Sol Reece',85),pl('DT2','Otto Krall',86)]}}});
 export const COACH={off:'Ray Dunn',def:'Marge Okafor'};
 
-const play=(name,type,...key)=>({name,type,key});
-// Each formation carries three plays. key: the three players who power the play.
-// A formation can't call its fourth type, which is part of what it gives away.
-export const BOOK={
-  off:{Heavy:[play('Power','RUN','RB','G','T'),play('Stick','SHORT','QB','TE','TE2'),play('PA Boot','MIDDLE','QB','TE','RB')],
-    Base:[play('Inside Zone','RUN','RB','G','C'),play('Y-Cross','MIDDLE','QB','TE','WR'),play('Four Verts','LONG','QB','WR','T')],
-    Spread:[play('Slants','SHORT','QB','WR','WR2'),play('Drive','MIDDLE','QB','WR2','C'),play('Post-Wheel','LONG','QB','WR','RB')]},
-  def:{Stacked:[play('Fire Zone','ZBLITZ','EDGE','DT2','MLB'),play('Inside Blitz','BLITZ','DT','DT2','WLB'),play('Press Man','MAN','CB1','EDGE','MLB')],
-    Base:[play('Cover 3','ZONE','FS','MLB','CB1'),play('Edge Blitz','BLITZ','EDGE','DT','WLB'),play('Cross Dog','ZBLITZ','MLB','WLB','DT')],
-    Nickel:[play('Cover 4','ZONE','FS','CB1','CB2'),play('Slot Blitz','BLITZ','NCB','MLB','EDGE'),play('Cover 1','MAN','CB1','CB2','NCB')]}};
+// The full playbook: 24 plays a side, six of each type. A play brings its own formation.
+// key: the three players who power it.
+const book=(side,rows)=>rows.map(([name,type,formation,...key])=>({id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),side,name,type,formation,key}));
+export const PLAYS=[...book('off',[
+  ['Power','RUN','Heavy','RB','G','T'],['Lead Iso','RUN','Heavy','RB','C','TE2'],['Counter','RUN','Heavy','RB','G','TE'],
+  ['Inside Zone','RUN','Base','RB','G','C'],['Toss Sweep','RUN','Base','RB','T','WR'],['Outside Zone','RUN','Spread','RB','T','G'],
+  ['Stick','SHORT','Heavy','QB','TE','TE2'],['Hitch','SHORT','Base','QB','WR','TE'],['Quick Out','SHORT','Base','QB','WR','T'],
+  ['Slants','SHORT','Spread','QB','WR','WR2'],['Mesh','SHORT','Spread','QB','WR2','RB'],['Bubble Screen','SHORT','Spread','WR2','WR','G'],
+  ['PA Boot','MIDDLE','Heavy','QB','TE','RB'],['Levels','MIDDLE','Heavy','QB','TE2','C'],['Y-Cross','MIDDLE','Base','QB','TE','WR'],
+  ['Curl Flat','MIDDLE','Base','QB','WR','RB'],['Drive','MIDDLE','Spread','QB','WR2','C'],['Snag','MIDDLE','Spread','QB','WR2','G'],
+  ['Take Shot','LONG','Heavy','QB','TE','T'],['Four Verts','LONG','Base','QB','WR','T'],['Sail','LONG','Base','QB','WR','TE'],
+  ['Post-Wheel','LONG','Spread','QB','WR','RB'],['PA Crossers','LONG','Spread','QB','WR2','WR'],['Air Six','LONG','Spread','QB','WR2','T']]),
+...book('def',[
+  ['Tampa 2','ZONE','Stacked','FS','MLB','CB1'],['Cover 2','ZONE','Base','FS','MLB','WLB'],['Cover 3','ZONE','Base','FS','CB1','CB2'],
+  ['Cover 4','ZONE','Nickel','FS','NCB','CB1'],['Cover 6','ZONE','Nickel','FS','CB2','NCB'],['Cover 3 Cloud','ZONE','Nickel','CB1','FS','MLB'],
+  ['Double-A Gap','BLITZ','Stacked','MLB','WLB','DT2'],['Inside Blitz','BLITZ','Stacked','DT','DT2','MLB'],['Edge Blitz','BLITZ','Base','EDGE','MLB','DT'],
+  ['Safety Blitz','BLITZ','Base','FS','WLB','EDGE'],['Slot Blitz','BLITZ','Nickel','NCB','MLB','EDGE'],['Cover 0 Blitz','BLITZ','Nickel','CB1','EDGE','DT'],
+  ['Fire Zone','ZBLITZ','Stacked','MLB','EDGE','FS'],['Cross Dog','ZBLITZ','Stacked','WLB','DT','DT2'],['NCAA Blitz','ZBLITZ','Stacked','WLB','EDGE','CB1'],
+  ['Sim Pressure','ZBLITZ','Base','WLB','DT','FS'],['Three Deep','ZBLITZ','Base','EDGE','MLB','CB1'],['Five Under','ZBLITZ','Nickel','NCB','MLB','FS'],
+  ['Press Man','MAN','Stacked','CB1','EDGE','MLB'],['Cover 1','MAN','Base','CB1','CB2','FS'],['Cover 0 Man','MAN','Base','CB1','CB2','MLB'],
+  ['Match Man','MAN','Nickel','NCB','CB1','CB2'],['Cover 2 Man','MAN','Nickel','CB1','NCB','FS'],['Robber','MAN','Nickel','CB2','MLB','NCB']])];
+export const playById=id=>PLAYS.find(p=>p.id===id);
+export const FAVORITES=9;
+export const defaultBook=()=>({
+  off:['power','inside-zone','stick','slants','pa-boot','y-cross','drive','four-verts','post-wheel'],
+  def:['cover-3','cover-4','inside-blitz','slot-blitz','fire-zone','cross-dog','sim-pressure','cover-1','match-man']});
