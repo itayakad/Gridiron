@@ -146,3 +146,5 @@ export function shade(rows){
   return rows.map((r,j)=>[...r].reverse().map((v,i)=>{const c=HOLD(v),t=Yc[j]+1.5,b=Yc[j+1]-1.5;
     return c?`<path d="M${x(t,i)} ${t}L${x(t,i+1)} ${t}L${x(b,i+1)} ${b}L${x(b,i)} ${b}Z" fill="${c==='held'?'#d5ffe0':'#ff2d12'}" opacity="${c==='held'?.5:.66}"/>`:''}).join('')).join('');
 }
+// a disguised call
+export const mask=()=>'<svg class="mask" viewBox="0 0 24 14" aria-hidden="true"><path fill-rule="evenodd" d="M1.500 2.500Q12-1.500 22.500 2.500Q23.500 13 17 13Q13.800 13 12 9.500Q10.200 13 7 13Q.5 13 1.500 2.500ZM4.500 6.500Q7 3.800 9.500 6.800Q7 9 4.500 6.500ZM14.500 6.800Q17 3.800 19.500 6.500Q17 9 14.500 6.800Z"/></svg>';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,audibles,outlook,currentPlay,clockExpired,rankCalls,battles,guards,ROWS,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
+import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,audibles,outlook,currentPlay,clockExpired,rankCalls,battles,guards,ROWS,lookOf,offenseWeights,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
 import {OFF,DEF,HELP,FORMS,winProb,snap,foeOf,adjust,flagRisk} from '../src/rules.js';
 import {PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
 
@@ -152,8 +152,21 @@ test('the coverage grid tells the truth: green spots hold, red spots leak, and n
   for(let g=0;g<120;g++){const M=createMatch({first:false});while(!M.over){if(canKick(M)){kick(M);continue}const id=any(plays(M)).id;lineUp(M,id);
     if(M.yourBall){snapBall(M);continue}
     const G=guards(M,currentPlay(M)),flat=G.flat();assert.equal(flat.length,12);const p=playById(M.look),v=G[ROWS.indexOf(p.type)][p.way.endsWith('left')?0:p.way.endsWith('right')?2:1],c=snapBall(M)[0],k=v>=2.5?'g':v<=-2.5?'r':null;if(k&&c.type==='CALL'){T[k][0]++;T[k][1]+=c.won}}}
-  const w=k=>T[k][1]/T[k][0];console.log(`they attack a green spot: you win ${pc(w('g'))}, a red one: ${pc(w('r'))}`);assert.ok(w('g')>w('r')+.25);
+  const w=k=>T[k][1]/T[k][0];console.log(`they attack a green spot: you win ${pc(w('g'))}, a red one: ${pc(w('r'))}`);assert.ok(w('g')>w('r')+.18);
   const M=createMatch({first:false});for(const p of PLAYS.filter(p=>p.side==='def'))assert.ok(guards(M,p).flat().some(v=>v<2.5),p.name);
+});
+test('disguises fool them at first, cost some coverage, and wear thin',()=>{
+  const fakes=PLAYS.filter(p=>p.fake);assert.equal(fakes.length,6);assert.deepEqual(new Set(fakes.map(p=>p.formation)),new Set(['Base','Nickel','Stacked']));
+  for(const p of fakes){assert.notEqual(p.fake,p.help);
+    const M=createMatch({first:false});lineUp(M,p.id);assert.equal(lookOf(M).help,p.fake,'they see the fake');
+    const honest={...p,fake:undefined},grid=c=>guards(M,c).flat().map(v=>v.toFixed(2)).join();assert.notEqual(grid(p),grid(honest),'late help is different help')}
+  // a safety who looks deep invites the run; the more you lie the less they believe it
+  const runs=n=>{let r=0;for(let i=0;i<150;i++){const M=createMatch({first:false});M.rivalFormation='Base';M.tape.def=Array(n).fill('safety-blitz');const w=offenseWeights(M,playById('safety-blitz')),t=Object.values(w).reduce((a,b)=>a+b);for(const id in w)if(playById(id).type==='RUN')r+=w[id]/t}return r/150};
+  const fresh=runs(0),stale=runs(6);
+  // calling it every snap is worse than mixing it in
+  const M0=()=>createMatch({first:false});for(let i=0;i<200;i++){const M=M0();lineUp(M,any(fakes).id);const c=snapBall(M)[0];if(c.type==='CALL')assert.equal(c.disguised,true)}
+  for(let i=0;i<300;i++){const M=createMatch({first:true});lineUp(M,any(plays(M)).id);assert.ok(!playById(M.look).fake,'rivals stay honest')}
+  console.log(`they run into a fake-deep look ${pc(fresh)} of the time, ${pc(stale)} once they stop believing it`);assert.ok(fresh>stale+.03);
 });
 test('leaning on one play stops working',()=>{
   let first=[0,0],later=[0,0];

@@ -24,8 +24,8 @@ export const createTeams=()=>({
 export const COACH={off:'Ray Dunn',def:'Marge Okafor'};
 
 // The full playbook: 24 plays a side, six of each type. A play brings its own formation.
-// key: the three players who power it. A run is the back and two blockers; a pass is the passer, the one receiver it's designed for, and a blocker. way is the spot it attacks: with the type, 9 for passes (left, middle, right by short, medium, long) and 4 for runs (inside or outside, left or right). On defense, help is where the free safety goes.
-const book=(side,rows)=>rows.map(([name,type,formation,...key])=>({id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),side,name,type,formation,key:key.slice(0,3),...(key[3]&&{[side==='def'?'help':'way']:key[3]})}));
+// key: the three players who power it. A run is the back and two blockers; a pass is the passer, the one receiver it's designed for, and a blocker. way is the spot it attacks: with the type, 9 for passes (left, middle, right by short, medium, long) and 4 for runs (inside or outside, left or right). On defense, help is where the free safety goes. fake, if any, is where he stands before the snap.
+const book=(side,rows)=>rows.map(([name,type,formation,...key])=>({id:name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),side,name,type,formation,key:key.slice(0,3),...(key[3]&&{[side==='def'?'help':'way']:key[3]}),...(key[4]&&{fake:key[4]})}));
 export const PLAYS=[...book('off',[
   ['Power','RUN','Heavy','RB','RG','C','inside right'],['Lead Iso','RUN','Heavy','RB','RG','TE2','inside right'],
   ['Counter','RUN','Heavy','RB','LG','C','inside left'],['Inside Zone','RUN','Base','RB','C','LG','inside left'],
@@ -40,18 +40,18 @@ export const PLAYS=[...book('off',[
   ['Sail','LONG','Base','QB','WR2','RT','right'],['Post-Wheel','LONG','Spread','QB','WR3','C','middle'],
   ['PA Crossers','LONG','Spread','QB','WR4','LT','right'],['Air Six','LONG','Spread','QB','WR4','RG','middle']]),
 ...book('def',[
-  ['Tampa 2','ZONE','Stacked','LB2','CB1','S1','deep'],['Cover 2','ZONE','Base','S1','S2','LB3','deep'],
+  ['Tampa 2','ZONE','Stacked','LB2','CB1','S1','deep','box'],['Cover 2','ZONE','Base','S1','S2','LB3','deep'],
   ['Cover 3','ZONE','Base','S1','CB1','CB2','box'],['Cover 4','ZONE','Nickel','S1','S2','CB3','deep'],
-  ['Cover 6','ZONE','Nickel','S2','CB2','CB3','right'],['Cover 3 Cloud','ZONE','Nickel','CB1','S1','LB1','left'],
+  ['Cover 6','ZONE','Nickel','S2','CB2','CB3','right','left'],['Cover 3 Cloud','ZONE','Nickel','CB1','S1','LB1','left'],
   ['Double-A Gap','BLITZ','Stacked','LB2','LB3','DT3','box'],['Inside Blitz','BLITZ','Stacked','DT1','DT2','LB2','deep'],
-  ['Edge Blitz','BLITZ','Base','EDGE1','EDGE2','DT1','left'],['Safety Blitz','BLITZ','Base','S2','LB1','EDGE2','box'],
+  ['Edge Blitz','BLITZ','Base','EDGE1','EDGE2','DT1','left'],['Safety Blitz','BLITZ','Base','S2','LB1','EDGE2','box','deep'],
   ['Slot Blitz','BLITZ','Nickel','CB3','EDGE1','LB2','right'],['Cover 0 Blitz','BLITZ','Nickel','CB1','EDGE1','DT2','box'],
   ['Fire Zone','ZBLITZ','Stacked','LB2','EDGE1','S1','box'],['Cross Dog','ZBLITZ','Stacked','LB1','DT1','DT3','left'],
-  ['NCAA Blitz','ZBLITZ','Stacked','LB3','EDGE2','CB1','right'],['Sim Pressure','ZBLITZ','Base','LB1','DT2','S2','deep'],
+  ['NCAA Blitz','ZBLITZ','Stacked','LB3','EDGE2','CB1','right','left'],['Sim Pressure','ZBLITZ','Base','LB1','DT2','S2','deep','box'],
   ['Three Deep','ZBLITZ','Base','EDGE2','LB3','CB2','box'],['Five Under','ZBLITZ','Nickel','CB3','LB2','S2','deep'],
   ['Press Man','MAN','Stacked','CB1','CB2','EDGE1','right'],['Cover 1','MAN','Base','CB1','CB2','S1','deep'],
   ['Cover 0 Man','MAN','Base','CB2','LB1','LB2','box'],['Match Man','MAN','Nickel','CB3','CB1','S2','left'],
-  ['Cover 2 Man','MAN','Nickel','CB3','S1','CB2','deep'],['Robber','MAN','Nickel','LB1','S2','CB1','box']])];
+  ['Cover 2 Man','MAN','Nickel','CB3','S1','CB2','deep'],['Robber','MAN','Nickel','LB1','S2','CB1','box','deep']])];
 // the one player an offensive play is designed for
 export const target=p=>p.key.find(k=>/^(RB|WR|TE)/.test(k));
 const INDEX=new Map(PLAYS.map(p=>[p.id,p]));
@@ -59,4 +59,4 @@ export const playById=id=>INDEX.get(id);
 export const FAVORITES=9;
 export const defaultBook=()=>({
   off:['power','inside-zone','stick','slants','pa-boot','y-cross','drive','four-verts','pa-crossers'],
-  def:['cover-3','cover-4','inside-blitz','slot-blitz','cross-dog','sim-pressure','three-deep','cover-1','match-man']});
+  def:['safety-blitz','cover-4','inside-blitz','slot-blitz','cross-dog','sim-pressure','three-deep','cover-1','match-man']});

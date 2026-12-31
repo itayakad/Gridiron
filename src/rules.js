@@ -58,13 +58,14 @@ export const LEFT=['WR1','WR3','TE2'],RIGHT=['WR2','WR4','TE1','RB'];
 export const DOUBLED={left:'WR1',right:'WR2'};
 // The free safety is the visible tell. deep: he sits back. box: he comes up to stop the run. left / right: he doubles the receiver on that side.
 export const HELP=['deep','box','left','right'];
+export const LATE=.75,BAIT=5; // a disguised safety has ground to cover, so his help is weaker. bait: what every defender gains if their quarterback fell for it
 export const frontOf=(form,help)=>FORMS.def[form].front+(help==='box'?1:0);
 // d is what the offense knows of the defense: {formation,help}, plus {type,key} once the call is revealed.
 // Returns rating points for the defender. why collects [points, reason].
 export function adjust(slot,foe,type,offForm,d,way=LEFT.includes(slot)?'left':'right',why){
-  const kind=kindOf(slot,type),add=(n,r)=>{if(n){v+=n;why?.push([n,r])}},run=type==='RUN';let v=0;
+  const kind=kindOf(slot,type),late=d.type&&d.fake?LATE:1,add=(n,r)=>{if(r==='help')n*=late;if(n){v+=n;why?.push([n,r])}},run=type==='RUN';let v=0;
   add(JOB[kind]?.[group(slot)]?.[group(foe)]??0,'job');
-  if(run)add(3*(frontOf(d.formation,d.help)-FORMS.off[offForm].blockers-1),'front');
+  if(run)add(3*(FORMS.def[d.formation].front+(d.help==='box'?late:0)-FORMS.off[offForm].blockers-1),'front');
   // big bodies clog the middle and leave the edges; a light front is the other way around
   if(run)add(way.startsWith('outside')?(d.formation==='Stacked'?-6:d.formation==='Nickel'?0:-2):(d.formation==='Stacked'?2:d.formation==='Nickel'?-2:0),'lane');
   if(kind==='carry'&&d.help==='deep')add(-4,'help');
@@ -75,6 +76,7 @@ export function adjust(slot,foe,type,offForm,d,way=LEFT.includes(slot)?'left':'r
     if(d.help==='box')add(long?(center?-9:-6):mid?(center?-5:-3):1,'help');
     if(kind==='catch'&&DOUBLED[d.help])add(slot===DOUBLED[d.help]?7:way===(d.help==='left'?'right':'left')?-4:0,'help')
   }
+  if(d.fooled)add(BAIT,'fooled');
   if(d.type){
     const c={ZONE:{carry:-1,block:-2,protect:-4,catch:type==='SHORT'?1:3,read:2},
       BLITZ:{carry:-3,block:3,protect:8,catch:-6,read:type==='SHORT'?-2:2},

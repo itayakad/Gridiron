@@ -1,5 +1,5 @@
 // The coach's walkthrough. say() waits for Next, act() waits for you to tap the highlighted thing.
-import {arrow,dots} from './art.js';
+import {arrow,dots,mask} from './art.js';
 
 export async function teach({scene,say,act,played,onResult}){
   const them=s=>`.p.rival[data-s=${s}]`,you=s=>`.p.you[data-s=${s}]`,play=id=>`#main [data-play=${id}]`;
@@ -43,7 +43,8 @@ export async function teach({scene,say,act,played,onResult}){
 
   scene('pick');
   await say("Stuffed! Now it's 2nd and 13, and they're in <b>Spread</b>, with lots of receivers. They need a big pass.",['#look','#down']);
-  await act("So now you want <b>green at the bottom</b>, against the long throw. Tap <b>Cover 4</b>.",play('cover-4'));
+  await say(`One more thing. A mask ${mask()} means a <b>disguise</b>: your safety shows one look, then moves at the snap. It can fool their quarterback, but he gets there late.`,play('sim-pressure'));
+  await act("No need for tricks here. You want <b>green at the bottom</b>, against the long throw. Tap <b>Cover 4</b>.",play('cover-4'));
   await act("Tap <b>Ready</b>.",'#snap');await played();
 
   await say("Intercepted! That's the game: <b>pick, read, adjust</b>. I rigged this one, though. Real rivals study you, so mix up your calls.",null,'Finish');

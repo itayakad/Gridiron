@@ -100,10 +100,11 @@ const PLAIN={Stacked:'Tough to run inside',Base:'Balanced defense',Nickel:'Tough
 const where=h=>({deep:'safety deep',box:'safety up front'})[h]??`doubling ${last(player(M.teams.u.off,h==='left'?'WR1':'WR2').name)}`;
 // who a play is designed for, and the spot it attacks: an arrow, plus dots for how far a throw goes
 const DEPTH={SHORT:1,MIDDLE:2,LONG:3},spotOf=p=>p.way?`<span class="aim">${Art.arrow(p.way)}${DEPTH[p.type]?Art.dots(DEPTH[p.type]):''}</span>`:'';
-const doubledSlot=()=>V.step==='set'?DOUBLED[lookOf(V).help]:null; // on the offense, whoever has it
+const doubledSlot=()=>V.step==='set'&&!(!V.yourBall&&currentPlay(V).fake&&!V.revealed)?DOUBLED[lookOf(V).help]:null; // on the offense, whoever has it
 const DBL='<i class="dbl">D</i>';
 function goes(p,plain=false){
-  if(p.side==='def'){const w=p.help==='deep'?'Safety deep':p.help==='box'?'Safety front':`Doubles ${last(player(M.teams.r.off,DOUBLED[p.help]).name)}`;return w}
+  if(p.side==='def'){const him=h=>last(player(M.teams.r.off,DOUBLED[h]).name),at=h=>h==='deep'?'deep':h==='box'?'front':`on ${him(h)}`;
+    return p.fake?`Looks ${at(p.fake)}, goes ${at(p.help)}`:p.help==='deep'?'Safety deep':p.help==='box'?'Safety front':`Doubles ${him(p.help)}`}
   const k=target(p),name=last(player(M.teams.u.off,k).name);if(plain)return`${p.type==='RUN'?'by':'to'} ${name}, ${p.way}`;
   return`<span class="to">${name}${V.yourBall&&k===doubledSlot()?DBL:''}</span>`;
 }
@@ -123,7 +124,7 @@ function draw(){
   drawBall();drawMain();drawBar();drawClock();
 }
 const card=(p,u,off)=>{const legs=p.key.map(k=>player(u,k));
-  return`<button class="play ${V.advice?.id===p.id?'tip':''}" data-play="${p.id}" style="--t:var(--${p.type})" ${off?'disabled':''} aria-label="${p.name}, ${NAME[p.type]} ${goes(p,true)}, from ${p.formation}. ${legs.map(x=>`${POSITION[x.pos]} ${Math.round(x.energy)} percent energy`).join(', ')}"><b class="d">${p.name}</b><span>${p.side==='def'?`${BAR[p.type]}<br>${p.formation}`:`${p.formation}<br><em>${goes(p)}</em>`}</span>${p.side==='def'?Art.coverage(guards(V,p)):spotOf(p)+energyLegs(legs)}</button>`};
+  return`<button class="play ${V.advice?.id===p.id?'tip':''}" data-play="${p.id}" style="--t:var(--${p.type})" ${off?'disabled':''} aria-label="${p.name}, ${NAME[p.type]} ${goes(p,true)}, from ${p.formation}. ${legs.map(x=>`${POSITION[x.pos]} ${Math.round(x.energy)} percent energy`).join(', ')}"><b class="d">${p.name}</b><span>${p.side==='def'?`${BAR[p.type]}${p.fake?Art.mask():''}<br>${p.formation}`:`${p.formation}<br><em>${goes(p)}</em>`}</span>${p.side==='def'?Art.coverage(guards(V,p)):spotOf(p)+energyLegs(legs)}</button>`};
 const nm=(p,offense)=>last(p.name)+(offense&&p.slot===doubledSlot()?DBL:'');
 const rows=(legs,type)=>`<div class="legs3">${legs.map(l=>`<div class="${tone(l.edge)}"><span>${nm(l.you,V.yourBall)}</span><b class="d">${l.you.n}</b><small>${reason(l,type)}</small><b class="d">${l.them.n}</b><span>${nm(l.them,!V.yourBall)}</span></div>`).join('')}</div>`;
 // at the line: your call and every battle it sets up
@@ -148,7 +149,7 @@ function drawMain(){
    +Array.from({length:FAVORITES-V.book[side(V)].length},()=>`<button class="play empty" data-all ${off?'disabled':''} aria-label="Add a favorite">+</button>`).join('');
 }
 // Your call against theirs, the three battles that decided it, and where the snap landed.
-const reason=(l,type)=>{if(!l.why)return'';const g=l.why.good;return{job:'Mismatch',cover:g===V.yourBall?'Light coverage':'Extra coverage',lane:g===V.yourBall?'Open lane':'Clogged up',front:g?'Extra man':'Outnumbered',help:g===V.yourBall?'No safety help':'Safety helps',call:`${BAR[type]} ${g===V.yourBall?'backfires':'works'}`,key:g?'Ready for it':'Waiting for it'}[l.why.reason]};
+const reason=(l,type)=>{if(!l.why)return'';const g=l.why.good;return{job:'Mismatch',fooled:'Fooled',cover:g===V.yourBall?'Light coverage':'Extra coverage',lane:g===V.yourBall?'Open lane':'Clogged up',front:g?'Extra man':'Outnumbered',help:g===V.yourBall?'No safety help':'Safety helps',call:`${BAR[type]} ${g===V.yourBall?'backfires':'works'}`,key:g?'Ready for it':'Waiting for it'}[l.why.reason]};
 function clashPanel(e){
   const card=(who,name,type,form)=>`<div class="call ${who}"><small>${who==='mine'?'You':'Rivals'}</small><b class="d">${name}</b><span>${NAME[type]}, ${form}</span></div>`,d=V.yourBall?e.rivalType:e.playType;
   return`<div class="clash"><div class="vs">${card('mine',e.play,e.playType,e.formations[0])}${card('yours late',e.rivalPlay,e.rivalType,e.formations[1])}</div>
@@ -208,7 +209,8 @@ let mine=[],theirs=[];
 const SHOW={
   async CALL(e){const id=run;mine=e.slots;theirs=e.rivalSlots;clash=e;hideMarks();mark('you',mine,'key');
     const el=$('main'),show=q=>el.querySelectorAll(q).forEach(x=>x.classList.remove('late'));el.className='';el.innerHTML=clashPanel(e);
-    say(V.yourBall?'What did they call?':'What are they running?');await pause(500);if(id!==run)return;
+    say(V.yourBall?'What did they call?':e.disguised?'Your safety moves!':'What are they running?');await pause(500);if(id!==run)return;
+    if(e.disguised){V.revealed=true;drawTeams();mark('you',mine,'key')}
     show('.call');mark('rival',theirs,'key');say(`${V.yourBall?"They're in":'They call'} ${ONE[e.rivalType]}!`);await pause(600);if(id!==run)return;
     show('.legs3');showBattles(e.legs);say(e.numbers?`${V.yourBall?`${e.numbers[0]} blockers against ${e.numbers[1]} up front.`:`${e.numbers[1]} up front against ${e.numbers[0]} blockers.`}`:'Here are the matchups.');
     if(Math.abs(e.edge)>=4)pop(e.edge>0?'Mismatch!':'Bad spot',e.edge>0?'good':'bad');await pause(1000);if(id!==run)return;
@@ -273,7 +275,8 @@ async function walkOut(note){
 async function callIt(id){
   if(busy)return;const e=lineUp(M,id)[0];if(!e)return;
   closeSheet();if(!await walkOut())return;if(M.auto[side(M)])return ready();
-  preview();if(e.theirAudible){pop('They audible!','bad');say('Their quarterback saw your look and changed the play.')}
+  preview();if(e.fooled){pop('They bit!','good');say('Their quarterback believed your fake and changed the play.')}
+  else if(e.theirAudible){pop('They audible!','bad');say('Their quarterback saw your look and changed the play.')}
 }
 function preview(lead=''){
   const p=currentPlay(M);mark('you',p.key,'key');
@@ -351,6 +354,7 @@ function guide(){
   <p><b>The surprise:</b> you never see their actual call. A blitz overwhelms your line but leaves receivers alone. Zone covers receivers but gives your passer time. Man follows everyone. A zone blitz stuffs runs but gives up short passes.</p>
   <p><b>They study you.</b> Lean on one play or one player and they prepare for it.</p>
   <p><b>Defense:</b> they line up first, then you make your call. The grid on each card is the field in front of you: runs on top, then short, medium and long throws, with long nearest to you. <b>Green</b> is covered, <b>red</b> is open. It's worked out from the real matchups, so it changes with the rivals and as your players tire. No call covers everything. Pick the one that's green where you expect them to go.</p>
+  <p><b>Disguises</b> have a mask ${Art.mask()}. Your safety stands in one place, then moves at the snap. Their quarterback believes what he sees and may audible right into it. The cost: your safety gets there late, so his help is weaker. Fool them too often and they stop believing you.</p>
   <p>Their quarterback may audible when he sees you line up. You can answer with an audible of your own.</p>
   <p><b>Plays:</b> your nine favorites sit on the grid. <b>All plays</b> has the other 15. Pick favorites that use your best players, with a few from each formation so you can audible.</p>
   <p><b>Quarters:</b> each team gets one drive per quarter. Whoever loses the coin toss gets the ball first after halftime. A tie goes to overtime.</p>
@@ -385,7 +389,7 @@ function playbook(sd=shelf,note=''){
   $('sheet').innerHTML=`<div class="head"><h2>${live?'All plays':'Your playbook'}</h2>${live?`<span id="sheetclock" class="d">${Math.ceil(clock)}</span>`:''}</div>
   ${live?'':`<div class="tabs">${['off','def'].map(k=>`<button class="d" data-shelf="${k}" aria-pressed="${k===sd}">${k==='off'?'Offense':'Defense'}</button>`).join('')}</div>`}
   <p class="count">${note||`${fav.length} of ${FAVORITES} favorites. Tap a star to change them${live?', or a play to call it':''}.`}</p>
-  ${(sd==='off'?OFF:DEF).map(t=>`<h3>${NAME[t]}</h3><div class="shelf">${PLAYS.filter(p=>p.side===sd&&p.type===t).map(p=>`<div style="--t:var(--${t})"><button class="pick" data-pick="${p.id}" ${live?'':'disabled'}><b class="d">${p.name}</b><span>${p.formation}${sd==='off'?`<br>${goes(p)}`:''}</span>${sd==='def'?Art.coverage(guards(M,p)):spotOf(p)+energyLegs(p.key.map(k=>player(u,k)))}</button><button class="star" data-star="${p.id}" aria-pressed="${fav.includes(p.id)}" aria-label="Favorite ${p.name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.900 6.200 6.700.8-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg></button></div>`).join('')}</div>`).join('')}<button class="close d" data-close>Done</button>`;
+  ${(sd==='off'?OFF:DEF).map(t=>`<h3>${NAME[t]}</h3><div class="shelf">${PLAYS.filter(p=>p.side===sd&&p.type===t).map(p=>`<div style="--t:var(--${t})"><button class="pick" data-pick="${p.id}" ${live?'':'disabled'}><b class="d">${p.name}</b><span>${p.formation}${p.fake?Art.mask():''}${sd==='off'?`<br>${goes(p)}`:''}</span>${sd==='def'?Art.coverage(guards(M,p)):spotOf(p)+energyLegs(p.key.map(k=>player(u,k)))}</button><button class="star" data-star="${p.id}" aria-pressed="${fav.includes(p.id)}" aria-label="Favorite ${p.name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.900 6.200 6.700.8-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg></button></div>`).join('')}</div>`).join('')}<button class="close d" data-close>Done</button>`;
   if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=y;
 }
 function star(id){
