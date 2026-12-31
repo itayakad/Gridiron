@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Toy league football</title>
-<meta name="claude:search" content="A turn-based football battle game with toy-like players in a night stadium. The player picks a formation, watches the defense shift, then picks one of three plays. Players tire as they are used, a coach can be asked for a few calls, momentum unlocks trick plays, and offense or defense can be set to auto. Three drives each, most points wins. Colorful cartoon style, similar to monster-battle games but with American football.">
+<meta name="claude:search" content="A turn-based football battle game with toy-like players in a night stadium. The player picks a formation, watches the rivals react, then picks one of three plays before the play clock runs out, with one audible per snap to change formation. Players tire as they are used, a coach can be asked for a few calls, momentum unlocks trick plays, and offense or defense can be set to auto. Three drives each, most points wins. Colorful cartoon style, similar to monster-battle games but with American football.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700&display=swap">
 <link rel="stylesheet" href="ui/style.css"></head>
 <body><main id="game">
 <header id="score"><div>You <span class="d" id="you">0</span></div><div class="mid"><div class="d" id="down">Toy league</div><div id="drive">Football battle</div></div><div><span class="d" id="rival">0</span> Rivals</div></header>
 <section id="scene" aria-label="Field"><svg id="svg" viewBox="0 40 390 332" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
-<div id="look"></div><button id="help" class="d" aria-label="Guide and team">?</button>
+<div id="clock" class="d" role="timer" aria-label="Play clock" hidden></div><div id="look"></div><button id="help" class="d" aria-label="Guide and team">?</button>
 <div id="confetti" aria-hidden="true"></div><div id="pop" class="d" aria-hidden="true"></div></section>
 <div id="field"><div><span id="line"></span><span id="ball"></span></div></div>
-<section id="controls"><button id="talk" aria-live="polite"></button><div id="main"></div><div id="bar"></div></section>
+<section id="controls"><div id="top"><button id="talk" aria-live="polite"></button><button id="audible" hidden><span class="d">Audible</span>5 seconds</button></div><div id="main"></div><div id="bar"></div></section>
 <dialog id="sheet"></dialog></main>
 <script type="module" src="ui/app.js"></script></body></html>

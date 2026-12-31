@@ -1,6 +1,6 @@
 # Gridiron battle
 
-Turn-based football battles. Each snap: pick a formation, see how the rivals line up, then call one of its three plays. Three key players power each play and tire as you use them. Good reads build momentum for a trick play, the coach can be asked three times a game, and either side of the ball can run on Auto.
+Turn-based football battles. Each snap: pick a formation, see how the rivals line up, then call one of its three plays. Three key players power each play and tire as you use them. You have 15 seconds a snap and one audible, which spends 5 of them to change formation. Good reads build momentum for a trick play, the coach can be asked three times a game, and either side of the ball can run on Auto.
 
 ## Layout
 
