@@ -23,4 +23,8 @@ lineUp(match, 'power');
 const events = snapBall(match);
 ```
 
+## App
+
+The game is an installable web app served by GitHub Pages from `main`. `manifest.webmanifest` and `icons/` make it installable, and `sw.js` keeps it working offline. It needs no build step. If you add a file the game loads, add it to `FILES` in `sw.js`.
+
 `npm start` serves the game locally (ES modules need a server). `npm test` runs the tests. Node 20+, no dependencies.

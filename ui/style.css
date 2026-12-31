@@ -1,12 +1,14 @@
+@font-face{font-family:'Lilita One';src:url(../fonts/lilita-one.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Nunito;src:url(../fonts/nunito.woff2) format('woff2');font-weight:200 1000;font-display:swap}
 :root{--night:#0f2a4a;--deep:#1d4470;--gold:#ffd23c;--ink:#1b2440;--you:#2458e6;--rival:#f0522b;
 --RUN:#1f8f4a;--SHORT:#1673b8;--MIDDLE:#7a45c9;--LONG:#c94412;--ZONE:#1673b8;--BLITZ:#c94412;--ZBLITZ:#7a45c9;--MAN:#1f8f4a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--night);color:#fff;color-scheme:dark;font:600 16px/1.25 Nunito,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--night);color:#fff;color-scheme:dark;font:600 16px/1.25 Nunito,system-ui,sans-serif;overflow-x:clip;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
 h1,h2,h3,.d,svg text{font-family:'Lilita One',Nunito,sans-serif;font-weight:400}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#game{height:100%;min-height:610px;max-width:480px;margin:auto;display:flex;flex-direction:column}
+#game{padding-top:env(safe-area-inset-top);height:100%;min-height:610px;max-width:480px;margin:auto;display:flex;flex-direction:column}
 
 #score{flex:none;display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 16px}
 #score>div{display:flex;align-items:center;gap:10px}#score .d{font-size:36px;line-height:1}

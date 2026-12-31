@@ -154,7 +154,7 @@ async function play(act){
   if(events.some(e=>e.type==='RUSHED')){V.formation=M.formation;V.rivalFormation=M.rivalFormation;V.play=M.play}
   busy=true;drawMain();drawBar();drawClock();
   for(const e of events){await SHOW[e.type](e);if(id!==run)return}
-  V=M;busy=false;clock=PLAY_CLOCK;if(V.over){drawMain();drawBar();drawClock();return}
+  V=M;busy=false;clock=PLAY_CLOCK;if(V.over){keep();drawMain();drawBar();drawClock();return}
   settle();draw();ready();
 }
 // Line up, give the rivals a beat to react, then snap by itself. Tap the field to snap now, or audible.
@@ -171,8 +171,13 @@ function changeIt(){
   clock-=AUDIBLE_COST;V=M;settle();draw();say('Audible! Pick a new play, quick.');
 }
 function speak(){const a=M.advice;say(`Expect ${ONE[a.expects]}. Call ${a.name}.`,true)}
+// Phones close apps in the background, so the match is saved before every snap.
+const SAVE='gridiron-match';
+const keep=()=>{try{M.over?localStorage.removeItem(SAVE):localStorage.setItem(SAVE,JSON.stringify(M))}catch{}};
+const kept=()=>{try{const m=JSON.parse(localStorage.getItem(SAVE));return m?.version===M.version&&!m.over&&m.step==='call'?m:null}catch{return null}};
 // your turn, or the coordinator's
 function ready(){
+  if(M.step==='call')keep();
   if(M.auto[side(M)])return M.step==='set'?play(()=>snapBall(M)):coachPlays();
   if(held)return say('The clock is stopped. Tap anything when you are ready.');
   say(canKick(M)?'Fourth down. Kick it or go for it?':canTrick(M)?`Momentum is yours. ${M.yourBall?'Trick play':'All-out blitz'}?`:M.yourBall?'Call a play.':`Rivals come out in ${M.rivalFormation}.`);
@@ -268,7 +273,6 @@ $('sheet').onclick=e=>{const c=e.target.closest('[data-coach]');
 $('sheet').addEventListener('close',()=>{browsing=false});
 
 draw();say('Four quarters, one drive each per quarter.');
-const hot=window.claude?.hot;
-hot?.snapshot?.(()=>started&&!busy?{M}:null);
-hot?.ready?.(d=>{if(d?.M?.version===M.version){M=d.M;V=M;started=true;stamp='';draw();if(M.over)say('Final score.');else ready()}});
+const old=kept();
+if(old){M=old;M.book=saved();V=M;started=true;held=true;stamp='';draw();ready();if(M.auto[side(M)])held=false}
 window.__game={get M(){return M},get busy(){return busy},get clock(){return clock},set clock(x){clock=x}};
