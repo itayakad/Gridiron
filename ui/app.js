@@ -344,84 +344,101 @@ async function kickOff(first){
 }
 
 // --- guide
-function guide(){
-  browsing=false;const inGame=started&&!M.over;
-  $('sheet').innerHTML=`${inGame?`<h2>Paused</h2><div class="pause"><button class="d" data-close>Keep playing</button><button class="d" data-home>Save and go home</button></div>`:''}<h2>${inGame?'How to win':'How to play'}</h2>${inGame?'':'<button class="lesson d" data-lesson>Play the tutorial</button>'}
-  <p><b>1. Huddle.</b> Pick a play before you see how they'll line up. Go on your best players, their soft spots, the down and what they've been showing you. Green ratings are in your favor.</p>
-  <p><b>2. They line up.</b> Your play brings on its players, and the defense answers once. Now you see your three matchups: each of your players against the man across from him.</p>
-  <p><b>3. Snap or audible.</b> Like the matchups? Snap it. If not, audible once to another favorite the same players can run.</p>
-  <p><b>Players</b> have two attributes, and each job uses one of them. Speed helps on long throws and outside runs, power on inside runs. Tap anyone on your team to see his. The matchups use the attribute that play calls for, so a number can differ from his overall rating.</p>
-  <p><b>Formations:</b> a linebacker can't keep up with a receiver. A cornerback can't stop a big tight end's block. More blockers than defenders up front helps a run.</p>
-  <p><b>Their safety</b> is the tell. Up front, he stops the run but leaves long throws open, most of all over the middle. Deep, he takes those away but gives up short passes and runs. A <b>red D</b> marks a receiver he's doubling. Leave him alone and throw to the other side.</p>
-  <p><b>Play cards:</b> the gold name is who the play is for, and the arrow is where it goes. On a pass, ${Art.arrow('left')} ${Art.arrow('middle')} ${Art.arrow('right')} are left, middle and right.</p>
-  <p><b>Dots</b> are how far a throw goes: ${Art.dots(1)} short, ${Art.dots(2)} medium, ${Art.dots(3)} long. Longer throws gain more and fail more.</p>
-  <p><b>No dots</b> means a run. ${Art.arrow('inside left')} ${Art.arrow('inside right')} go inside, at their big tackles. ${Art.arrow('outside left')} ${Art.arrow('outside right')} go outside, around the edge. Run outside when they're Stacked and inside when they're in Nickel.</p>
-  <p><b>The surprise:</b> you never see their actual call. A blitz overwhelms your line but leaves receivers alone. Zone covers receivers but gives your passer time. Man follows everyone. A zone blitz stuffs runs but gives up short passes.</p>
-  <p><b>They study you.</b> Lean on one play or one player and they prepare for it.</p>
-  <p><b>Defense:</b> they line up first, then you make your call. The grid on each card shows what the call covers: runs on the bottom, then short, medium and long throws going up. <b>Green</b> is covered, <b>red</b> is open. It's worked out from the real matchups, so it changes with the rivals and as your players tire. No call covers everything. Pick the one that's green where you expect them to go.</p>
-  <p><b>Disguises</b> have a mask ${Art.mask()}. Your safety stands in one place, then moves at the snap. Their quarterback believes what he sees and may audible right into it. The cost: your safety gets there late, so his help is weaker. Fool them too often and they stop believing you.</p>
-  <p>Their quarterback may audible when he sees you line up. You can answer with an audible of your own.</p>
-  <p><b>Plays:</b> your nine favorites sit on the grid. <b>All plays</b> has the other 15. Pick favorites that use your best players, with a few from each formation so you can audible.</p>
-  <p><b>Quarters:</b> each team gets one drive per quarter. Whoever loses the coin toss gets the ball first after halftime. A tie goes to overtime.</p>
-  <p><b>Play clock:</b> you get ${PLAY_CLOCK} seconds a snap. Run out on offense and it costs 5 yards. On defense, your coach rushes in a call.</p>
-  <p><b>Audible:</b> changing the play takes ${AUDIBLE_COST} seconds off the play clock. Do it with less than 13 left and your players are rushing: you may get a flag. With ${AUDIBLE_COST} or less on offense, the clock runs out on you. Nobody can sub, but their safety may move.</p>
-  <p><b>Set traps:</b> run from Heavy until they stack the line, then come out in Heavy again and throw.</p>
-  <p><b>Stamina:</b> the three bars on an offensive play are its key players. They tire when used, more when they lose, and recover when rested. Tired players lose rating points, so you can wear a defender down. Halftime gives everyone a real rest. Rivals tire too.</p>
-  <p><b>Ask OC, Ask DC:</b> three questions a game for each coordinator.</p>
-  <p><b>Momentum</b> fills with mismatches and big plays. Full means one trick play: huge upside, real risk.</p>
-  <p><b>Auto</b> hands this side of the ball to your coordinator. Offense and defense switch separately.</p>${inGame?'':'<button class="close d" data-close>Done</button>'}`;
-  if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0;
+// Every pop-up has a fixed top and bottom. Only the middle scrolls, and only when it can't fit.
+const scroller=()=>$('sheet').querySelector('.body');
+function sheet(top,body,foot='<button class="close d" data-close>Done</button>',keep=false){
+  const y=keep&&$('sheet').open?scroller()?.scrollTop??0:0;
+  $('sheet').innerHTML=`<div class="top">${top}</div><div class="body">${body}</div>${foot}`;
+  if(!$('sheet').open)$('sheet').showModal();scroller().scrollTop=y;
+}
+function pauseSheet(){
+  if(!started||M.over)return guide();
+  browsing=false;sheet('<h2>Paused</h2>','<div class="pause"><button class="d" data-close>Keep playing</button><button class="d" data-help>How to play</button><button class="d" data-home>Save and go home</button></div>','');
+}
+let chapter=0;
+const GUIDE=[
+  ['Snap',()=>`<p><b>1. Huddle.</b> Pick a play before you see how they'll line up. Go on your best players, their soft spots, the down and what they've been showing you. Green ratings are in your favor.</p>
+    <p><b>2. They line up.</b> Your play brings on its players, and the defense answers once. Now you see your three matchups: each of your players against the man across from him.</p>
+    <p><b>3. Snap or audible.</b> Like the matchups? Snap it. If not, audible once to another favorite the same players can run.</p>
+    <p><b>Momentum</b> fills with mismatches and big plays. Full means one trick play: huge upside, real risk.</p>`],
+  ['Cards',()=>`<p><b>Play cards:</b> the gold name is who the play is for, and the arrow is where it goes. On a pass, ${Art.arrow('left')} ${Art.arrow('middle')} ${Art.arrow('right')} are left, middle and right.</p>
+    <p><b>Dots</b> are how far a throw goes: ${Art.dots(1)} short, ${Art.dots(2)} medium, ${Art.dots(3)} long. Longer throws gain more and fail more.</p>
+    <p><b>No dots</b> means a run. ${Art.arrow('inside left')} ${Art.arrow('inside right')} go inside, at their big tackles. ${Art.arrow('outside left')} ${Art.arrow('outside right')} go outside, around the edge. Run outside when they're Stacked and inside when they're in Nickel.</p>
+    <p><b>Plays:</b> your nine favorites sit on the grid. <b>All plays</b> has the other 15. Pick favorites that use your best players, with a few from each formation so you can audible.</p>`],
+  ['Reads',()=>`<p><b>Their safety</b> is the tell. Up front, he stops the run but leaves long throws open, most of all over the middle. Deep, he takes those away but gives up short passes and runs. A <b>red D</b> marks a receiver he's doubling. Leave him alone and throw to the other side.</p>
+    <p><b>The surprise:</b> you never see their actual call. A blitz overwhelms your line but leaves receivers alone. Zone covers receivers but gives your passer time. Man follows everyone. A zone blitz stuffs runs but gives up short passes.</p>
+    <p><b>Formations:</b> a linebacker can't keep up with a receiver. A cornerback can't stop a big tight end's block. More blockers than defenders up front helps a run.</p>
+    <p><b>They study you.</b> Lean on one play or one player and they prepare for it.</p>
+    <p><b>Set traps:</b> run from Heavy until they stack the line, then come out in Heavy again and throw.</p>`],
+  ['Defense',()=>`<p><b>Defense:</b> they line up first, then you make your call. The grid on each card shows what the call covers: runs on the bottom, then short, medium and long throws going up. <b>Green</b> is covered, <b>red</b> is open. It's worked out from the real matchups, so it changes with the rivals and as your players tire. No call covers everything. Pick the one that's green where you expect them to go.</p>
+    <p><b>Disguises</b> have a mask ${Art.mask()}. Your safety stands in one place, then moves at the snap. Their quarterback believes what he sees and may audible right into it. The cost: your safety gets there late, so his help is weaker. Fool them too often and they stop believing you.</p>
+    <p>Their quarterback may audible when he sees you line up. You can answer with an audible of your own.</p>`],
+  ['Clock',()=>`<p><b>Play clock:</b> you get ${PLAY_CLOCK} seconds a snap. Run out on offense and it costs 5 yards. On defense, your coach rushes in a call.</p>
+    <p><b>Audible:</b> changing the play takes ${AUDIBLE_COST} seconds off the play clock. Do it with less than 13 left and your players are rushing: you may get a flag. With ${AUDIBLE_COST} or less on offense, the clock runs out on you. Nobody can sub, but their safety may move.</p>
+    <p><b>Quarters:</b> each team gets one drive per quarter. Whoever loses the coin toss gets the ball first after halftime. A tie goes to overtime.</p>
+    <p><b>Ask OC, Ask DC:</b> three questions a game for each coordinator.</p>
+    <p><b>Auto</b> hands this side of the ball to your coordinator. Offense and defense switch separately.</p>`],
+  ['Team',()=>`<p><b>Players</b> have two attributes, and each job uses one of them. Speed helps on long throws and outside runs, power on inside runs. Tap anyone on your team to see his. The matchups use the attribute that play calls for, so a number can differ from his overall rating.</p>
+    <p><b>Stamina:</b> the three bars on an offensive play are its key players. They tire when used, more when they lose, and recover when rested. Tired players lose rating points, so you can wear a defender down. Halftime gives everyone a real rest. Rivals tire too.</p>`]];
+function guide(n=chapter){
+  chapter=n;browsing=false;const inGame=started&&!M.over;
+  sheet(`<h2>How to play</h2><div class="tabs six">${GUIDE.map(([t],i)=>`<button class="d" data-chapter="${i}" aria-pressed="${i===n}">${t}</button>`).join('')}</div>`,(n===0&&!inGame?'<button class="lesson d" data-lesson>Play the tutorial</button>':'')+GUIDE[n][1]());
 }
 let squad='off';
+// The team stands in formation, as you see it on the field: thirteen a side on one screen.
+const ROOM={off:[['LT','LG','C','RG','RT'],['WR1','TE2','TE1','WR2'],['WR3','QB','RB','WR4']],def:[['EDGE2','DT2','DT3','DT1','EDGE1'],['LB3','LB2','LB1','CB3'],['CB2','S2','S1','CB1']]};
 function teamSheet(k=squad){
-  squad=k;browsing=false;const u=M.teams.u[k],v=k==='off'?M.oc:M.dc,y=$('sheet').open?$('sheet').scrollTop:0;
-  const starters=u.men.filter(p=>!SUBS.includes(p.slot)),subs=u.men.filter(p=>SUBS.includes(p.slot)),avg=Math.round(starters.reduce((a,p)=>a+p.ovr,0)/starters.length);
-  const card=p=>`<button data-man="${p.slot}" aria-label="${p.name}, ${POSITION[p.pos]}, ${p.ovr}">${Art.portrait(p.home)}<span class="d">${p.ovr}</span> ${p.pos}<br>${p.name}</button>`;
-  $('sheet').innerHTML=`<div class="head"><h2>Your team</h2><span class="ovr d">${avg}</span></div>
-  <div class="tabs">${['off','def'].map(x=>`<button class="d" data-squad="${x}" aria-pressed="${x===k}">${x==='off'?'Offense':'Defense'}</button>`).join('')}</div>
-  <div class="oc">${Art.coach(k)}<span><b>${COACH[k]}</b>Right call ${Math.round(coachOdds(v).best*100)}% of the time</span><div>${[55,75,95].map(n=>`<button class="d" data-coach="${k}" data-v="${n}" aria-label="Rating ${n}" aria-pressed="${n===v}">${n}</button>`).join('')}</div></div>
-  <h3>Starters</h3><div class="men">${starters.map(card).join('')}</div>
-  <h3>Formation subs</h3><div class="men">${subs.map(card).join('')}</div><button class="close d" data-close>Done</button>`;
-  if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=y;
+  squad=k;man=null;browsing=false;const u=M.teams.u[k],v=k==='off'?M.oc:M.dc,starters=u.men.filter(p=>!SUBS.includes(p.slot)),avg=Math.round(starters.reduce((a,p)=>a+p.ovr,0)/starters.length);
+  const only=s=>Object.keys(FORMS[k]).find(f=>FORMS[k][f].in===s),card=s=>{const p=player(u,s),f=only(s);return`<button class="${f?'sub':''}" data-man="${s}" aria-label="${p.name}, ${POSITION[p.pos]}, ${p.ovr}${f?`, ${f} only`:''}">${Art.portrait(p.home)}<b class="d">${p.ovr}</b><span>${last(p.name)}</span><small>${f??(p.pos==='EDGE'?'Edge':p.pos)}</small></button>`};
+  sheet(`<div class="head"><h2>Your team</h2><span class="ovr d">${avg}</span></div>
+  <div class="tabs">${['off','def'].map(x=>`<button class="d" data-squad="${x}" aria-pressed="${x===k}">${x==='off'?'Offense':'Defense'}</button>`).join('')}</div>`,
+  `<div class="oc">${Art.coach(k)}<span><b>${COACH[k]}</b>${Math.round(coachOdds(v).best*100)}% right calls</span><div>${[55,75,95].map(n=>`<button class="d" data-coach="${k}" data-v="${n}" aria-label="Rating ${n}" aria-pressed="${n===v}">${n}</button>`).join('')}</div></div>
+  ${ROOM[k].map(r=>`<div class="men">${r.map(card).join('')}</div>`).join('')}`);
+
 }
 
 // One player: who he is, what he's good at, which plays use him, what he's done, and who he can trade spots with.
 let man=null;
-function playerSheet(slot=man,trading=false){
-  man=slot;browsing=false;const men=M.teams.u[squad].men,p=men.find(x=>x.slot===slot),g=group(p.pos),[n1,n2]=STATS[g],[u1,u2]=USES[g],off=squad==='off';
+let page='him';
+function playerSheet(slot=man,trading=false,keep=false){
+  if(slot!==man&&!keep)page='him';man=slot;browsing=false;const men=M.teams.u[squad].men,p=men.find(x=>x.slot===slot),g=group(p.pos),[n1,n2]=STATS[g],[u1,u2]=USES[g],off=squad==='off';
   const bar=(name,v,use)=>`<div class="stat"><span><b>${name}</b>${use?`<small>${use}</small>`:''}</span><b class="d">${v}</b><i><u style="width:${v}%" class="${v>=88?'hi':v<=76?'lo':''}"></u></i></div>`;
   const s=load(CAREER,{})[p.name]??{snaps:0,won:0,yards:0,touches:0,td:0,int:0,take:0},pct=s.snaps?Math.round(s.won/s.snaps*100)+'%':'0%';
   const line=p.pos==='QB'?[[s.yards,'Pass yards'],[s.td,'Touchdowns'],[s.int,'Intercepted']]:/^(RB|WR|TE)$/.test(p.pos)?[[s.touches,p.pos==='RB'?'Touches':'Catches'],[s.yards,'Yards'],[s.td,'Touchdowns']]:off?[[s.snaps,'Plays'],[s.won,'Won'],[pct,'Win rate']]:[[s.snaps,'Plays'],[pct,'Win rate'],[s.take,'Takeaways']];
-  const list=PLAYS.filter(x=>x.side===squad&&x.key.includes(slot)).sort((a,b)=>(target(b)===slot)-(target(a)===slot)),fav=M.book[squad],mates=men.filter(x=>x.pos===p.pos&&x!==p);
-  $('sheet').innerHTML=`<button class="back" data-squad="${squad}">Your team</button>
+  const list=PLAYS.filter(x=>x.side===squad&&x.key.includes(slot)&&(p.pos!=='QB'||M.book.off.includes(x.id))).sort((a,b)=>(target(b)===slot)-(target(a)===slot)),fav=M.book[squad],mates=men.filter(x=>x.pos===p.pos&&x!==p);
+  const plays=`<div class="shelf">${list.map(x=>shelfCard(x,`${off?`<br>${target(x)===slot?'<em>For him</em>':p.pos==='QB'?'Throws':'Blocks'}`:''}`,off?spotOf(x):Art.coverage(guards(M,x)),fav,false)).join('')||'<p>None in the playbook.</p>'}</div>`;
+  sheet(`<button class="back" data-squad="${squad}">Your team</button>
   <div class="hero">${Art.portrait(p.home)}<div><h2>${p.name}</h2><p>${POSITION[p.pos]}</p><p class="kind">${archetype(p)}</p></div><span class="ovr d">${p.ovr}</span></div>
-  ${trading?`<h3>Trade spots with</h3>${mates.map(m=>`<button class="mate" data-swap="${m.slot}">${Art.portrait(m.home)}<span><b>${m.name}</b>${SPOT_NAME[m.slot]}<br>${n1} ${m.a}, ${n2.toLowerCase()} ${m.b}</span><b class="d">${m.ovr}</b></button>`).join('')}<button class="close d" data-man="${slot}">Never mind</button>`
-  :`<div class="spot"><span><small>Lines up at</small><b>${SPOT_NAME[slot]}</b></span>${mates.length?'<button class="d" data-trade>Trade spots</button>':''}</div>
+  ${trading?'<h3>Trade spots with</h3>':`<div class="tabs">${[['him','Profile'],['plays',`Plays (${list.length})`]].map(([k,t])=>`<button class="d" data-page="${k}" aria-pressed="${k===page}">${t}</button>`).join('')}</div>`}`,
+  trading?mates.map(m=>`<button class="mate" data-swap="${m.slot}">${Art.portrait(m.home)}<span><b>${m.name}</b>${SPOT_NAME[m.slot]}<br>${n1} ${m.a}, ${n2.toLowerCase()} ${m.b}</span><b class="d">${m.ovr}</b></button>`).join('')
+  :page==='plays'?plays:`<div class="spot"><span><small>Lines up at</small><b>${SPOT_NAME[slot]}</b></span>${mates.length?'<button class="d" data-trade>Trade spots</button>':''}</div>
   <div class="stats">${bar(n1,p.a,u1)}${bar(n2,p.b,u2)}</div>
-  <h3>Career</h3><div class="career">${line.map(([v,l])=>`<div><b class="d">${v}</b>${l}</div>`).join('')}</div>
-  <h3>${off&&target(list[0]??{key:[]})===slot?'His plays':'Plays that use him'}</h3><div class="shelf">${list.map(x=>`<div style="--t:var(--${x.type})"><button class="pick" disabled><b class="d">${x.name}</b><span>${x.formation}${x.fake?Art.mask():''}${off?`<br>${target(x)===slot?'<em>For him</em>':p.pos==='QB'?'He throws it':'He blocks'}`:''}</span>${off?spotOf(x):Art.coverage(guards(M,x))}</button><button class="star" data-star="${x.id}" aria-pressed="${fav.includes(x.id)}" aria-label="Favorite ${x.name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.900 6.200 6.700.8-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg></button></div>`).join('')||'<p>None in the playbook.</p>'}</div>
-  <button class="close d" data-close>Done</button>`}`;
-  if(!$('sheet').open)$('sheet').showModal();
+  <h3>Career</h3><div class="career">${line.map(([v,l])=>`<div><b class="d">${v}</b>${l}</div>`).join('')}</div>`,
+  trading?`<button class="close d" data-man="${slot}">Never mind</button>`:undefined,keep);
 }
 function tradeSpots(to){
   const men=M.teams.u[squad].men;if(!swap(men,man,to))return;
-  store(LINEUP,{...load(LINEUP,{}),[squad]:lineupOf(men)});man=to;playerSheet();$('sheet').scrollTop=0;
+  store(LINEUP,{...load(LINEUP,{}),[squad]:lineupOf(men)});man=to;playerSheet();
 }
 
 // Every play, grouped by type. During a snap the clock keeps running and tapping a play calls it.
 let browsing=false,shelf='off';
-const closeSheet=()=>{if($('sheet').open)$('sheet').close();browsing=false};
+const closeSheet=()=>{if($('sheet').open)$('sheet').close();browsing=false;man=null};
+const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.900 6.200 6.700.8-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg>';
+const shelfCard=(p,more,icon,fav,live)=>`<div style="--t:var(--${p.type})"><button class="pick" data-pick="${p.id}" ${live?'':'disabled'}><b class="d">${p.name}</b><span>${p.formation}${p.fake?Art.mask():''}${more}</span>${icon}</button><button class="star" data-star="${p.id}" aria-pressed="${fav.includes(p.id)}" aria-label="Favorite ${p.name}">${STAR}</button></div>`;
+const kind={off:'RUN',def:'ZONE'};
 function playbook(sd=shelf,note=''){
   const live=started&&!busy&&!M.over&&M.step==='call'&&!V.auto[side(M)];if(live)sd=side(M);
-  shelf=sd;browsing=live;const u=M.teams.u[sd],fav=M.book[sd],y=$('sheet').open?$('sheet').scrollTop:0;
-  $('sheet').innerHTML=`<div class="head"><h2>${live?'All plays':'Your playbook'}</h2>${live?`<span id="sheetclock" class="d">${Math.ceil(clock)}</span>`:''}</div>
+  shelf=sd;man=null;browsing=live;const u=M.teams.u[sd],fav=M.book[sd],types=sd==='off'?OFF:DEF,own=t=>fav.filter(id=>playById(id).type===t).length;
+  sheet(`<div class="head"><h2>${live?'All plays':'Your playbook'}</h2>${live?`<span id="sheetclock" class="d">${Math.ceil(clock)}</span>`:''}</div>
   ${live?'':`<div class="tabs">${['off','def'].map(k=>`<button class="d" data-shelf="${k}" aria-pressed="${k===sd}">${k==='off'?'Offense':'Defense'}</button>`).join('')}</div>`}
-  <p class="count">${note||`${fav.length} of ${FAVORITES} favorites. Tap a star to change them${live?', or a play to call it':''}.`}</p>
-  ${(sd==='off'?OFF:DEF).map(t=>`<h3>${NAME[t]}</h3><div class="shelf">${PLAYS.filter(p=>p.side===sd&&p.type===t).map(p=>`<div style="--t:var(--${t})"><button class="pick" data-pick="${p.id}" ${live?'':'disabled'}><b class="d">${p.name}</b><span>${p.formation}${p.fake?Art.mask():''}${sd==='off'?`<br>${goes(p)}`:''}</span>${sd==='def'?Art.coverage(guards(M,p)):spotOf(p)+energyLegs(p.key.map(k=>player(u,k)))}</button><button class="star" data-star="${p.id}" aria-pressed="${fav.includes(p.id)}" aria-label="Favorite ${p.name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.900 6.200 6.700.8-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg></button></div>`).join('')}</div>`).join('')}<button class="close d" data-close>Done</button>`;
-  if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=y;
+  <div class="tabs four kinds">${types.map(t=>`<button data-kind="${t}" aria-pressed="${t===kind[sd]}" style="--t:var(--${t})"><b class="d">${BAR[t]}</b>${own(t)} starred</button>`).join('')}</div>`,
+  `<div class="shelf">${PLAYS.filter(p=>p.side===sd&&p.type===kind[sd]).map(p=>shelfCard(p,sd==='off'?`<br>${goes(p)}`:'',sd==='def'?Art.coverage(guards(M,p)):spotOf(p)+energyLegs(p.key.map(k=>player(u,k))),fav,live)).join('')}</div>
+  <p class="count">${note||`${fav.length} of ${FAVORITES} favorites. Tap a star to change them${live?', or a play to call it':''}.`}</p>`,undefined,true);
 }
 function star(id){
-  const from=man&&$('sheet').querySelector('.hero');if(from)shelf=squad;const again=note=>{if(!from)return playbook(shelf,note);const y=$('sheet').scrollTop;playerSheet();$('sheet').scrollTop=y;if(note)$('sheet').querySelector('.shelf').insertAdjacentHTML('beforebegin',`<p class="count">${note}</p>`)};
+  const from=man;if(from)shelf=squad;
+  const again=note=>{if(!from)return playbook(shelf,note);playerSheet(from,false,true);if(note)scroller().insertAdjacentHTML('afterbegin',`<p class="count">${note}</p>`),scroller().scrollTop=0};
   const l=M.book[shelf],has=l.includes(id);
   if(!has&&l.length>=FAVORITES)return again(`<b>All ${FAVORITES} spots are taken.</b> Unstar one first.`);
   const next=has?l.filter(x=>x!==id):[...l,id];
@@ -447,13 +464,17 @@ $('bar').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return
 // after running out, the clock waits until you are back
 addEventListener('pointerdown',()=>{if(held&&!busy){held=false;ready()}},true);
 $('talk').onclick=$('svg').onclick=()=>{if(busy)hurry?.()};
-$('help').onclick=guide;
+$('help').onclick=pauseSheet;
 $('sheet').onclick=e=>{const c=e.target.closest('[data-coach]');
-  if(c){const y=$('sheet').scrollTop;M[c.dataset.coach==='off'?'oc':'dc']=+c.dataset.v;store('gridiron-coaches',{oc:M.oc,dc:M.dc});teamSheet();$('sheet').scrollTop=y}
-  else if(e.target.closest('[data-squad]')){teamSheet(e.target.closest('[data-squad]').dataset.squad);$('sheet').scrollTop=0}
-  else if(e.target.closest('[data-man]')){playerSheet(e.target.closest('[data-man]').dataset.man);$('sheet').scrollTop=0}
-  else if(e.target.closest('[data-trade]')){playerSheet(man,true);$('sheet').scrollTop=0}
+  if(c){M[c.dataset.coach==='off'?'oc':'dc']=+c.dataset.v;store('gridiron-coaches',{oc:M.oc,dc:M.dc});teamSheet()}
+  else if(e.target.closest('[data-squad]')){teamSheet(e.target.closest('[data-squad]').dataset.squad)}
+  else if(e.target.closest('[data-man]')){playerSheet(e.target.closest('[data-man]').dataset.man)}
+  else if(e.target.closest('[data-trade]')){playerSheet(man,true)}
   else if(e.target.closest('[data-swap]'))tradeSpots(e.target.closest('[data-swap]').dataset.swap);
+  else if(e.target.closest('[data-page]')){page=e.target.closest('[data-page]').dataset.page;playerSheet(man,false,true);scroller().scrollTop=0}
+  else if(e.target.closest('[data-kind]')){kind[shelf]=e.target.closest('[data-kind]').dataset.kind;playbook()}
+  else if(e.target.closest('[data-chapter]'))guide(+e.target.closest('[data-chapter]').dataset.chapter);
+  else if(e.target.closest('[data-help]'))guide(0);
   else if(e.target.closest('[data-home]'))goHome();
   else if(e.target.closest('[data-lesson]'))startLesson();
   else if(e.target.closest('[data-star]'))star(e.target.closest('[data-star]').dataset.star);
@@ -490,7 +511,7 @@ function aim(){
   if(!r.length){spot.style.cssText='left:50%;top:50%;width:0;height:0';tip.style.top=`${(h-tip.offsetHeight)/2}px`;return}
   const l=Math.max(4,Math.min(...r.map(x=>x.left))-6),t=Math.max(4,Math.min(...r.map(x=>x.top))-6),R=Math.min(innerWidth-4,Math.max(...r.map(x=>x.right))+6),b=Math.min(h-4,Math.max(...r.map(x=>x.bottom))+6);
   spot.style.cssText=`left:${l}px;top:${t}px;width:${R-l}px;height:${b-t}px`;
-  const under=h-b>=tip.offsetHeight+16;tip.style.top=`${under?b+10:Math.max(8,t-tip.offsetHeight-10)}px`;
+  const under=h-b>=tip.offsetHeight+16;tip.style.top=`${under?b+10:Math.max(8+(parseFloat(getComputedStyle($('game')).paddingTop)||0),t-tip.offsetHeight-10)}px`;
 }
 addEventListener('resize',aim);
 document.addEventListener('click',e=>{
@@ -527,6 +548,6 @@ function resume(){
 $('posterart').innerHTML=Art.poster();
 $('play').onclick=()=>paused?resume():learned()?(enter(),start()):startLesson();
 $('fresh').onclick=()=>{try{localStorage.removeItem(SAVE)}catch{}enter();start()};
-$('goteam').onclick=()=>teamSheet();$('gobook').onclick=()=>playbook();$('gohelp').onclick=guide;
+$('goteam').onclick=()=>teamSheet();$('gobook').onclick=()=>playbook();$('gohelp').onclick=()=>guide(0);
 goHome();
 window.__game={get M(){return M},get busy(){return busy},get clock(){return clock},set clock(x){clock=x}};

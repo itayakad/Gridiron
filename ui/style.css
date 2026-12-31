@@ -9,13 +9,13 @@ h1,h2,h3,.d,svg text{font-family:'Lilita One',Nunito,sans-serif;font-weight:400}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #game,#home{-webkit-tap-highlight-color:transparent}
-#game{padding-top:env(safe-area-inset-top);height:100%;min-height:610px;max-width:480px;margin:auto;display:flex;flex-direction:column}
+#game{padding-top:var(--top);height:100%;min-height:610px;max-width:480px;margin:auto;display:flex;flex-direction:column}
 
 .big.again{grid-column:span 2}.big.leave{grid-column:auto;background:var(--deep);color:#fff;box-shadow:0 5px 0 #071a30}
 .pause{display:grid;gap:8px;margin:0 0 20px}.pause button{height:52px;border-radius:14px;background:#e8eefc;font-size:20px}.pause button:first-child{background:var(--gold)}
 #home{height:100%;min-height:560px;max-width:480px;margin:auto;display:flex;flex-direction:column}
 #poster{flex:1 1 0;min-height:260px;position:relative;overflow:hidden}#poster svg{position:absolute;inset:0;width:100%;height:100%}
-h1{position:absolute;left:0;right:0;top:calc(max(18px,env(safe-area-inset-top)) + 14px);margin:0;text-align:center;font-size:clamp(60px,19vw,88px);line-height:.9;color:var(--gold);-webkit-text-stroke:12px var(--night);paint-order:stroke fill;transform:rotate(-3deg)}
+h1{position:absolute;left:0;right:0;top:calc(max(18px,var(--top)) + 14px);margin:0;text-align:center;font-size:clamp(60px,19vw,88px);line-height:.9;color:var(--gold);-webkit-text-stroke:12px var(--night);paint-order:stroke fill;transform:rotate(-3deg)}
 .idle{animation:idle 1.5s ease-in-out infinite alternate}@keyframes idle{to{transform:translateY(-3.5px) scaleY(1.012)}}
 #menu{flex:none;display:grid;gap:12px;padding:16px 16px max(18px,env(safe-area-inset-bottom))}
 #record{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;font-size:14px;color:#cfe0fb;line-height:1.2}#record b{display:block;font-size:28px;line-height:1.05;color:#fff;font-weight:400}#record p{grid-column:1/-1;margin:0;font-size:18px;color:#fff}
@@ -110,22 +110,25 @@ nav button:active,#play:active{transform:translateY(3px)}
 
 @media(max-width:379px){.play{padding-inline:7px 5px;font-size:13px;letter-spacing:-.02em}.play>span{white-space:nowrap}.play b{font-size:16px}}
 
-dialog{border:0;border-radius:20px;background:#fff;color:var(--ink);color-scheme:light;padding:18px;width:min(450px,calc(100% - 20px));max-height:92%;overflow:auto;padding-bottom:0}
+/* --top is how far down content must start to clear the notch, and the blur iOS puts over the edge of an installed app. */
+:root{--top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px)}
+dialog{border:0;border-radius:20px;background:#fff;color:var(--ink);color-scheme:light;padding:18px 18px 14px;width:min(450px,calc(100% - 20px));max-width:none;max-height:none;overflow:hidden;position:fixed;inset:calc(var(--top) + 10px) 0 calc(var(--bottom) + 10px);height:fit-content;max-height:calc(100% - var(--top) - var(--bottom) - 20px);margin:auto}
+dialog[open]{display:flex;flex-direction:column}dialog .top,dialog .close{flex:none}dialog .body{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}dialog .body::-webkit-scrollbar{display:none}
 dialog::backdrop{background:#071a30d0}dialog h2{font-size:30px;line-height:1;margin:0 0 8px}dialog h3 small{font:600 15px Nunito,sans-serif}dialog h3{font-size:23px;line-height:1;margin:18px 0 8px}dialog p{margin:0 0 10px}
 .oc{display:flex;align-items:center;gap:10px;background:#e8eefc;border-radius:14px;padding:10px;font-size:14px}.oc svg{width:46px;flex:none}.oc span{flex:1}.oc b{display:block;font-size:17px}
 .oc div{display:flex;gap:4px}.oc button{width:44px;height:44px;border-radius:12px;background:#fff}.oc [aria-pressed=true]{background:var(--gold)}
-.men{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin:10px 0}.men button{color:inherit;background:#dff3e6;border-radius:12px;padding:8px 3px;text-align:center;font-size:14px;line-height:1.1}
-.men button:active{transform:scale(.96)}.men svg{height:58px;display:block;margin:auto}.men .d{font-size:21px}
+.men{display:flex;gap:6px;margin-top:8px}.men button{flex:1 1 0;color:inherit;background:#dff3e6;border-radius:12px;padding:6px 1px 7px;text-align:center;font-size:13px;line-height:1.1}.men button:active{transform:scale(.96)}.men svg{height:46px;display:block;margin:0 auto 1px}.men b{font-size:20px;font-weight:400;display:block;line-height:1}.men span{display:block;font-weight:700;white-space:nowrap;letter-spacing:-.2px}.men small{display:block;font-size:12px;color:#41597a}.men .sub{background:#e8eefc}
 .pr{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:5px 0;font-size:15px}.pr small{display:block;font-size:14px}.pr .d{font-size:20px}
 .tag{color:#fff;border-radius:9px;padding:4px 9px;font-size:14px;text-align:center;min-width:92px}
 .chart{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:12px}.chart .tag{min-width:0}
 .f{margin:12px 0 2px;font-size:19px}
-.head{display:flex;justify-content:space-between;align-items:center}#sheetclock{font-size:26px;background:var(--rival);color:#1b0b05;border-radius:14px;min-width:52px;text-align:center;padding:3px 10px;position:sticky;top:0}
-.tabs{display:flex;gap:8px;margin-bottom:10px}.tabs button{flex:1;height:46px;border-radius:14px;background:#e8eefc;font-size:19px}.tabs [aria-pressed=true]{background:var(--gold)}
+.head{display:flex;justify-content:space-between;align-items:center}#sheetclock{font-size:26px;background:var(--rival);color:#1b0b05;border-radius:14px;min-width:52px;text-align:center;padding:3px 10px;}
+.six{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important}.six button{height:40px!important;font-size:17px!important}.hero+.tabs{margin:10px 0}.head{margin-bottom:10px}.shelf+.count{margin:10px 0 0}.oc b{white-space:nowrap}
+.four{gap:6px}.four button{font-size:16px!important;padding:0 2px}.kinds button{background:#e8eefc;color:var(--ink);font-size:13px!important;line-height:1.1;height:50px!important;box-shadow:inset 0 -5px 0 var(--t)}.kinds b{display:block;font-size:17px;font-weight:400}.kinds [aria-pressed=true]{background:var(--t)!important;color:#fff}.tabs{display:flex;gap:8px;margin-bottom:10px}.tabs button{flex:1;height:46px;border-radius:14px;background:#e8eefc;font-size:19px}.tabs [aria-pressed=true]{background:var(--gold)}
 .count{font-size:15px}.shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.shelf>div{display:flex;background:var(--t);color:#fff;border-radius:12px;overflow:hidden}
 .pick{flex:1;background:none;text-align:left;padding:8px 0 8px 10px;font-size:14px;line-height:1.15;position:relative;min-height:58px}.pick:disabled{cursor:default}.pick b{display:block;font-size:17px;line-height:1.05}.pick .legs{margin:5px 10px 0 0}
 .star{width:44px;flex:none;background:#0003;display:grid;place-content:center}.star svg{width:24px;fill:none;stroke:#fff;stroke-width:1.8}.star[aria-pressed=true] svg{fill:var(--gold);stroke:var(--gold)}
-.close{position:sticky;bottom:14px;margin-bottom:14px;box-shadow:0 0 0 14px #fff;width:100%;height:50px;border-radius:14px;background:var(--gold);font-size:20px;margin-top:10px}
+.close{width:100%;height:50px;border-radius:14px;background:var(--gold);font-size:20px;margin-top:12px}
 #spot{position:fixed;z-index:5;border-radius:16px;box-shadow:0 0 0 3px var(--gold),0 0 0 2000px #06142bb0;pointer-events:none;transition:left .25s,top .25s,width .25s,height .25s}
 #tip{position:fixed;z-index:6;left:max(12px,50vw - 228px);right:max(12px,50vw - 228px);background:#fff;color:var(--ink);border-radius:18px;padding:12px 14px;display:grid;grid-template-columns:52px 1fr;gap:10px 12px;align-items:center;box-shadow:0 6px 0 #071a30;animation:in .2s}
 #tip svg{width:52px;height:52px;align-self:start}#tip p{margin:0;font-size:17px;line-height:1.3}#tip div{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -141,7 +144,11 @@ dialog::backdrop{background:#071a30d0}dialog h2{font-size:30px;line-height:1;mar
 .mate{display:flex;align-items:center;gap:12px;width:100%;background:#e8eefc;color:inherit;border-radius:16px;padding:8px 14px;margin:0 0 8px;text-align:left;font-size:15px;line-height:1.25}.mate svg{width:46px;height:66px;flex:none}.mate span{flex:1}.mate span b{display:block;font-size:18px}.mate>b{font-size:28px;font-weight:400}
 .pick em{font-style:normal;color:var(--gold)}
 /* On iPhone, an installed app measures 100% without the status bar and leaves a gap at the bottom. iOS also blurs the top edge, so keep the score clear of it. */
-@media(display-mode:standalone){html,body,#game,#home{height:100vh}#game{padding-top:calc(env(safe-area-inset-top)*1.4)}}
-@media(max-width:374px){.play em{font-size:12px;letter-spacing:-.3px}.play{padding-inline:8px 5px}}
+@media(display-mode:standalone){html,body,#game,#home{height:100vh}:root{--top:calc(env(safe-area-inset-top,0px)*1.6)}}
+@media(max-width:374px){.oc{gap:7px}.oc svg{width:38px}.oc button{width:36px}.oc b{font-size:16px!important}.play em{font-size:12px;letter-spacing:-.3px}.play{padding-inline:8px 5px}}
 @media(max-height:700px){.play:has(.grid){gap:2px}.play .mask{bottom:5px;width:21px;height:12px}.play .grid{grid-auto-rows:8.500px;grid-template-columns:repeat(3,13px);bottom:7px}.line .legs3 div{height:28px}.line{gap:6px}.play{font-size:13px}.play{min-height:58px;padding-block:7px}#main{min-height:230px}#top{height:58px}#talk{min-height:48px;font-size:16px}#controls{gap:8px;padding-top:8px}.clash{gap:5px}.legs3{gap:3px}.legs3 div{height:25px}.call{padding:6px 10px 7px}.result{font-size:25px;min-height:28px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#pop.on{opacity:1}#confetti{display:none}}
+
+/* Nothing behind the pop-ups scrolls or bounces, unless the window is too short for the game. */
+@media(min-height:611px){html,body{overflow:hidden}}
+@media(max-height:700px){.hero svg{width:74px;height:108px}.hero>div{padding:38px 0 10px}.hero h2{font-size:25px}.hero .kind{margin-top:5px}.hero p{margin-top:2px}.spot{margin:6px 0 8px}.stats{padding:10px 12px;gap:8px}dialog h3{margin:10px 0 6px}.career{padding:7px 4px}.hero+.tabs{margin:8px 0 6px}dialog p{font-size:15px}.men svg{height:40px}.oc{padding:7px 10px}dialog{padding-top:14px}}
