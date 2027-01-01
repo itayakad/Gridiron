@@ -3,6 +3,9 @@ const NUM={QB:12,RB:28,WR1:81,WR2:11,WR3:84,WR4:17,TE1:87,TE2:89,LT:72,LG:65,C:5
   EDGE1:91,EDGE2:90,DT1:97,DT2:93,DT3:95,LB1:50,LB2:52,LB3:58,CB1:21,CB2:33,CB3:25,S1:31,S2:44};
 const SKIN=['#8a5533','#f0bd93','#5f3a25','#c98a5e'];
 const KIT={you:['#2458e6','#173a9e','#5b88ff'],rival:['#f0522b','#b03213','#ff8a63']};
+let END='RIVALS';
+// whoever you're playing: their colors, and their name in the end zone
+export function dress(kit,name){KIT.rival=kit;END=name.toUpperCase()}
 const INK='#1b1f30';
 
 const el=(x,y,rx,ry,f,o='')=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${o}/>`;
@@ -106,7 +109,7 @@ export function field(ball,line,first){
   for(let y=1;y<100;y++){const d=at(y);if(y%5&&d>bottom&&d<45)for(const x of[-.24,.24]){const n=near(d);hash+=`M${f1(195+x*W(d)-5*n)} ${f1(Y(d))}h${f1(10*n)}v${f1(2*n)}h${f1(-10*n)}Z`}}
   o+=pa(lines,'#fff','opacity=".85"')+pa(hash,'#fff','opacity=".6"');
   for(let y=10;y<100;y+=10)if(at(y)>bottom+1)for(const x of[-.66,.66])o+=painted(y>50?100-y:y,at(y)+1.6,x,34,'#fff','opacity=".9"');
-  o+=painted('RIVALS',at(105),0,62,'#fff','letter-spacing="14"');
+  o+=painted(END,at(105),0,END.length>7?54:62,'#fff',`letter-spacing="${END.length>9?4:END.length>7?8:14}"`);
   if(at(-5)>bottom)o+=painted('HOME',at(-5),0,46,'#fff','letter-spacing="14"');
   // goalposts, at the back of their end zone
   const n=near(at(110)),x=26*n*2.1,p=Y(at(110)),t=Math.max(1.6,6*n),bar=p-34*n*1.7,top=p-120*n*1.7;
@@ -149,3 +152,9 @@ export function shade(rows){
 }
 // a disguised call
 export const mask=()=>'<svg class="mask" viewBox="0 0 24 14" aria-hidden="true"><path fill-rule="evenodd" d="M1.500 2.500Q12-1.500 22.500 2.500Q23.500 13 17 13Q13.800 13 12 9.500Q10.200 13 7 13Q.5 13 1.500 2.500ZM4.500 6.500Q7 3.800 9.500 6.800Q7 9 4.500 6.500ZM14.500 6.800Q17 3.800 19.500 6.500Q17 9 14.500 6.800Z"/></svg>';
+
+// the trophy road
+export const cup='<svg class="cup" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd23c" d="M6 2H18V4H22V7Q22 12 17 12.500Q16 14.800 13.500 15.600V18H17V21.500H7V18H10.500V15.600Q8 14.800 7 12.500Q2 12 2 7V4H6ZM6 6.500H4.500Q4.500 9.300 6.200 10ZM18 6.500V10Q19.500 9.300 19.500 6.500Z"/></svg>';
+const SHIELD=[['#37bd66','#1f7d41'],['#5b88ff','#2a52b8'],['#a45be0','#6a2f9e'],['#f0522b','#a83415'],['#ffd23c','#b78400']];
+export const shield=i=>{const[a,b]=SHIELD[i];return`<svg class="shield" viewBox="0 0 40 46" aria-hidden="true"><path fill="${b}" d="M20 0L39 6V24Q39 38 20 46Q1 38 1 24V6Z"/><path fill="${a}" d="M20 4L35 9V24Q35 35 20 41.500Q5 35 5 24V9Z"/>${Array.from({length:i+1},(_,n)=>`<path fill="#fff" d="M20 ${30-n*4.6+i*2}L30 ${24-n*4.6+i*2}V${27-n*4.6+i*2}L20 ${33-n*4.6+i*2}L10 ${27-n*4.6+i*2}V${24-n*4.6+i*2}Z"/>`).join('')}</svg>`};
+export const ballIcon='<svg class="spin" viewBox="0 0 48 48" aria-hidden="true"><path fill="#8b4a1f" d="M4 24Q24 2 44 24Q24 46 4 24Z"/><path d="M15 24H33M19 20V28M24 19.500V28.500M29 20V28" stroke="#fff" stroke-width="2.400" stroke-linecap="round"/></svg>';

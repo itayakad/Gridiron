@@ -3,6 +3,7 @@ import * as Art from './art.js';
 import {STATS,USES,group,archetype,SPOT_NAME,lineupOf,applyLineup,swap,tally} from '../src/players.js';
 import {OFF,DEF,FORMS,effective,coachOdds,PLAY_CLOCK,AUDIBLE_COST,flagRisk,DOUBLED} from '../src/rules.js';
 import {trimBook,createTeams,target,NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
+import {LEAGUES,LEANS,START,leagueAt,settle as climb,opponent} from '../src/league.js';
 import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,battles,coverage,guards,numbers,lookOf,audible,canAudible,currentPlay,audibles,clockExpired,quarter,isOvertime,ASKS} from '../src/match.js';
 
 import {tutorialMatch,stage} from '../src/tutorial.js';
@@ -22,7 +23,7 @@ const load=(k,d)=>{try{return{...d,...JSON.parse(localStorage.getItem(k))}}catch
 const saveBook=()=>{try{localStorage.setItem('gridiron-playbook',JSON.stringify(M.book))}catch{}};
 // your roster, in the lineup you last chose
 const LINEUP='gridiron-lineup',CAREER='gridiron-stats';
-function myTeams(){const t=createTeams(),l=load(LINEUP,{});for(const k of['off','def'])applyLineup(t.u[k].men,l[k]);return t}
+function myTeams(shift){const t=createTeams(shift),l=load(LINEUP,{});for(const k of['off','def'])applyLineup(t.u[k].men,l[k]);return t}
 let M=createMatch({teams:myTeams(),book:saved(),...load('gridiron-coaches',{oc:75,dc:75})}),V=M,started=false,busy=false,run=0,hurry=null,autoTimer=0,clock=PLAY_CLOCK,held=false,tossing=false,picking=false,clash=null,lastPlay='',lesson=null,walking=false,deciding=false;
 
 $('svg').innerHTML='<rect x="-400" y="-400" width="1190" height="800" fill="#0f2a4a"/><g id="stands">'+Art.stands()+'</g><g id="turf"></g><g id="shade"></g><g id="far"></g><g id="farbars"></g><g id="links"></g><g id="near"></g><g id="bars"></g><g id="marks"></g>';
@@ -141,7 +142,7 @@ function drawMain(){
   if(tossing){el.innerHTML=['Heads','Tails'].map(c=>`<button class="big call d" data-call="${c}" ${tossing==='ask'?'':'disabled'}>${c}</button>`).join('');return}
   if(!started||clash)return;
   if(V.over){
-    el.innerHTML=`<button class="big d again" id="go">Play again</button><button class="big d leave" id="leave">Home</button>${boxScore()}<ul class="facts">${[[V.stats.yards,'yards gained'],[V.stats.mismatches,'mismatches found']].map(([a,b])=>`<li><span class="d">${a}</span>${b}</li>`).join('')}</ul>`;return;
+    el.innerHTML=`<button class="big d again" id="go">Play again</button><button class="big d leave" id="leave">Home</button>${gained?gainCard():''}${boxScore()}<ul class="facts">${[[V.stats.yards,'yards gained'],[V.stats.mismatches,'mismatches found']].map(([a,b])=>`<li><span class="d">${a}</span>${b}</li>`).join('')}</ul>`;return;
   }
   if(picking){
     const u=unit(V);el.innerHTML=audibles(V).map(p=>card(p,u,false)).join('')+'<button class="keep" data-keep>Keep the play</button>';return;
@@ -155,7 +156,7 @@ function drawMain(){
 // Your call against theirs, the three battles that decided it, and where the snap landed.
 const reason=(l,type)=>{if(!l.why)return'';const g=l.why.good;return{job:'Mismatch',fooled:'Fooled',cover:g===V.yourBall?'Light coverage':'Extra coverage',lane:g===V.yourBall?'Open lane':'Clogged up',front:g?'Extra man':'Outnumbered',help:g===V.yourBall?'No safety help':'Safety helps',call:`${BAR[type]} ${g===V.yourBall?'backfires':'works'}`,key:g?'Ready for it':'Waiting for it'}[l.why.reason]};
 function clashPanel(e){
-  const card=(who,name,type,form)=>`<div class="call ${who}"><small>${who==='mine'?'You':'Rivals'}</small><b class="d">${name}</b><span>${NAME[type]}, ${form}</span></div>`,d=V.yourBall?e.rivalType:e.playType;
+  const card=(who,name,type,form)=>`<div class="call ${who}"><small>${who==='mine'?'You':foe()}</small><b class="d">${name}</b><span>${NAME[type]}, ${form}</span></div>`,d=V.yourBall?e.rivalType:e.playType;
   return`<div class="clash"><div class="vs">${card('mine',e.play,e.playType,e.formations[0])}${card('yours late',e.rivalPlay,e.rivalType,e.formations[1])}</div>
   ${rows(e.legs,d).replace('legs3','legs3 late')}
   <div class="odds late"><div class="track"><i style="width:${(e.chance*100).toFixed(1)}%"></i><u></u></div><span>${Math.round(e.chance*100)}% to win the snap</span></div>
@@ -164,7 +165,7 @@ function clashPanel(e){
 const outcome=(t,k)=>{const r=document.querySelector('.result');if(r){r.textContent=t;r.className='result d on '+(k?'up':'dn')}};
 function boxScore(){
   const row=(name,i,total)=>`<tr><th>${name}</th>${V.quarters.map(q=>`<td>${q[i]}</td>`).join('')}<td class="d">${total}</td></tr>`;
-  return`<table class="box"><tr><th></th>${V.quarters.map((_,i)=>`<th>${i<4?'Q'+(i+1):'OT'}</th>`).join('')}<th>Final</th></tr>${row('You',0,V.you)}${row('Rivals',1,V.rival)}</table>`;
+  return`<table class="box"><tr><th></th>${V.quarters.map((_,i)=>`<th>${i<4?'Q'+(i+1):'OT'}</th>`).join('')}<th>Final</th></tr>${row('You',0,V.you)}${row(foe(),1,V.rival)}</table>`;
 }
 const energyLegs=l=>`<span class="legs">${l.map(x=>`<u style="--e:${Math.max(8,x.energy)}%;--c:${x.energy<35?'#ff5a3c':x.energy<65?'#ffd23c':'#8ff0ae'}"></u>`).join('')}</span>`;
 // --- play clock: runs only while you are deciding
@@ -213,7 +214,7 @@ let mine=[],theirs=[];
 const SHOW={
   async CALL(e){const id=run;mine=e.slots;theirs=e.rivalSlots;clash=e;hideMarks();mark('you',mine,'key');
     const el=$('main'),show=q=>el.querySelectorAll(q).forEach(x=>x.classList.remove('late'));el.className='';el.innerHTML=clashPanel(e);
-    say(V.yourBall?'What did they call?':e.disguised?'Your safety moves!':'What are they running?');await pause(500);if(id!==run)return;
+    say(V.yourBall?(e.disguised?'Their safety moves!':'What did they call?'):e.disguised?'Your safety moves!':'What are they running?');await pause(500);if(id!==run)return;
     if(e.disguised){V.revealed=true;drawTeams();mark('you',mine,'key')}
     show('.call');mark('rival',theirs,'key');say(`${V.yourBall?"They're in":'They call'} ${ONE[e.rivalType]}!`);await pause(600);if(id!==run)return;
     show('.legs3');showBattles(e.legs);say(e.numbers?`${V.yourBall?`${e.numbers[0]} blockers against ${e.numbers[1]} up front.`:`${e.numbers[1]} up front against ${e.numbers[0]} blockers.`}`:'Here are the matchups.');
@@ -221,7 +222,7 @@ const SHOW={
     show('.odds');await pause(250);if(id!==run)return;
     el.querySelector('.track u').style.left=`${Math.max(2,Math.min(98,e.roll*100))}%`;await pause(800)},
   async DELAY(e){settle();drawBall(e.yard);pop('Delay of game','bad');say(`Too slow. ${e.yards} yards back, same down.`);await pause(1300)},
-  async FLAG(e){settle();hideMarks();drawBall(e.yard);const bad=V.yourBall;pop('Flag!','bad');say(`${e.kind}, rushing to get set. ${e.yards} yards ${bad?'back':'to the rivals'}.`);await pause(1700)},
+  async FLAG(e){settle();hideMarks();drawBall(e.yard);const bad=V.yourBall;pop('Flag!','bad');say(`${e.kind}, rushing to get set. ${e.yards} yards ${bad?'back':'to the '+foe()}.`);await pause(1700)},
   async RUSHED(e){pop('Too slow!','bad');say(`The clock runs out. Your coach rushes in ${e.play}.`);await pause(1000)},
   async TRICK(e){mine=e.slots;theirs=[];mark('you',mine,'key');pop(e.play+'!','good');say(V.yourBall?'Nobody saw this coming...':'Everyone is coming after the quarterback!');await pause(1200)},
   async GAIN(e){
@@ -238,22 +239,22 @@ const SHOW={
   async FIRST_DOWN(){say('First down!');await pause(400)},
   async DOWNS(){pop('Stopped!');say('Turnover on downs.');await pause(1000)},
   async TURNOVER(e){hideMarks();outcome(e.kind==='INT'?'Intercepted!':'Fumble!',e.yoursNow);pop(e.kind==='INT'?'Picked off!':'Fumble!',e.yoursNow?'good':'bad');say(e.returned?`${e.by} takes it all the way back!`:e.kind==='INT'?`${e.by} intercepts it.`:`${e.by} falls on the ball.`);await pause(1300)},
-  async FIELD_GOAL(e){clash=null;settle();say(`${e.by==='you'?'You line':'Rivals line'} up a ${e.distance}-yard field goal...`);await pause(1100);if(!e.good){pop('No good!',e.by==='you'?'bad':'good');say('It drifts wide.');await pause(1000)}},
-  async PUNT(e){settle();say(e.by==='you'?'You punt it away.':'Rivals punt it away.');await pause(900)},
+  async FIELD_GOAL(e){clash=null;settle();say(`${e.by==='you'?'You line':`The ${foe()} line`} up a ${e.distance}-yard field goal...`);await pause(1100);if(!e.good){pop('No good!',e.by==='you'?'bad':'good');say('It drifts wide.');await pause(1000)}},
+  async PUNT(e){settle();say(e.by==='you'?'You punt it away.':`The ${foe()} punt it away.`);await pause(900)},
   async SCORE(e){const you=e.by==='you';clear('down','key');document.querySelectorAll('.p.'+e.by).forEach(x=>x.classList.add('joy'));celebrate(you);
-    $('you').textContent=e.you;$('rival').textContent=e.rival;pop(HOW[e.how],you?'good':'bad');say(`${e.points} points for ${you?'you':'the rivals'}.`);await pause(1800)},
+    $('you').textContent=e.you;$('rival').textContent=e.rival;pop(HOW[e.how],you?'good':'bad');say(`${e.points} points for ${you?'you':'the '+foe()}.`);await pause(1800)},
   async NEW_DRIVE(e){V=M;deciding=!e.yourBall;clash=null;lastPlay='';settle();draw();if(e.firstOvertime){pop('Overtime!');say('All tied up. Overtime starts at midfield.');await pause(1200)}
     else if(e.halftime){pop('Halftime');say(`${V.you} to ${V.rival} at the half. Everyone gets a rest.`);await pause(1700)}
     else if(e.quarter){pop(`${ord(e.quarter)} quarter`);await pause(900)}
-    say(e.yourBall?`Your ball at ${spot(e.yard)}. Offense, take the field!`:`Time to defend. Rivals start at ${spot(100-e.yard)}.`);await pause(1000)},
-  async FINAL(e){V=M;deciding=false;clash=null;settle();draw();if(e.win)document.querySelectorAll('.p.you').forEach(x=>x.classList.add('joy'));celebrate(e.win);pop(e.win?'You win!':'You lose',e.win?'good':'bad');say(e.win?`You beat the rivals ${V.you} to ${V.rival}.`:`The rivals beat you ${V.rival} to ${V.you}.`)}
+    say(e.yourBall?`Your ball at ${spot(e.yard)}. Offense, take the field!`:`Time to defend. The ${foe()} start at ${spot(100-e.yard)}.`);await pause(1000)},
+  async FINAL(e){V=M;deciding=false;clash=null;settle();draw();if(e.win)document.querySelectorAll('.p.you').forEach(x=>x.classList.add('joy'));celebrate(e.win);pop(gained?.promoted!=null?`${LEAGUES[gained.promoted].name}!`:e.win?'You win!':'You lose',e.win?'good':'bad');say(e.win?`You beat the ${foe()} ${V.you} to ${V.rival}.`:`The ${foe()} beat you ${V.rival} to ${V.you}.`)}
 };
 async function play(act){
-  clearTimeout(autoTimer);const id=++run;walking=deciding=false;clash=null;V=structuredClone(M);const events=act();if(!M.over)keep();if(!lesson)store(CAREER,tally(load(CAREER,{}),events)); // saved before it plays out, so closing the app can't undo a snap
+  clearTimeout(autoTimer);const id=++run;walking=deciding=false;clash=null;V=structuredClone(M);const events=act();keep();if(M.over&&!lesson)record();if(!lesson)store(CAREER,tally(load(CAREER,{}),events)); // saved before it plays out, so closing the app can't undo a snap
   if(events.some(e=>e.type==='RUSHED')){V.formation=M.formation;V.rivalFormation=M.rivalFormation;V.play=M.play;V.step='set'}
   busy=true;picking=false;drawTeams();drawMain();drawBar();drawClock();
   for(const e of events){await SHOW[e.type](e);if(id!==run)return}
-  V=M;busy=false;clash=null;clock=PLAY_CLOCK;if(V.over){keep();record();drawMain();drawBar();drawClock();return}
+  V=M;busy=false;clash=null;clock=PLAY_CLOCK;if(V.over){drawMain();drawBar();drawClock();return}
   if(lesson){lesson.played?.();return}
   nextSnap(id);
 }
@@ -316,7 +317,7 @@ function ready(){
   if(M.auto[side(M)])return M.step==='set'?snapNow():coachPlays();
   if(M.step==='set'&&!held)return preview();
   if(held)return say('The clock is stopped. Tap anything when you are ready.');
-  say(canKick(M)?'Kick or go?':canTrick(M)?`Momentum is yours. ${M.yourBall?'Trick play':'All-out blitz'}?`:lastPlay||(M.yourBall?'Pick a play. Green ratings are in your favor.':`Rivals line up in ${M.rivalFormation}. Pick a call.`));
+  say(canKick(M)?'Kick or go?':canTrick(M)?`Momentum is yours. ${M.yourBall?'Trick play':'All-out blitz'}?`:lastPlay||(M.yourBall?'Pick a play. Green ratings are in your favor.':`The ${foe()} line up in ${M.rivalFormation}. Pick a call.`));
 }
 async function coachPlays(){
   const d=autoDecide(M);
@@ -327,19 +328,20 @@ async function coachPlays(){
   preview();say(note,true);autoTimer=setTimeout(()=>{if(id===run&&!busy)play(()=>snapBall(M))},calm?450:1350);
 }
 function start(){
-  clearTimeout(autoTimer);++run;halt();busy=true;started=true;tossing='ask';M=createMatch({teams:myTeams(),oc:M.oc,dc:M.dc,auto:M.auto,book:M.book,first:true});V=M;settle();
+  const rival=M.foe;
+  clearTimeout(autoTimer);++run;halt();busy=true;started=true;tossing='ask';M=createMatch({foe:rival,teams:myTeams(rival?.shift),oc:M.oc,dc:M.dc,auto:M.auto,book:M.book,first:true});V=M;settle();
   $('pop').className='d';$('coin').className='d';$('coin').textContent='?';draw();say('Call it in the air.');
 }
 async function toss(call){
   if(tossing!=='ask')return;const id=++run,won=Math.random()<.5,face=won?call:call==='Heads'?'Tails':'Heads';
   tossing='air';drawMain();document.querySelectorAll('[data-call]').forEach(b=>b.classList.toggle('not',b.dataset.call!==call));$('coin').className='d flip';say(`${call}...`);await pause(1100);if(id!==run)return;
   $('coin').className='d';$('coin').textContent=face[0];
-  say(won?`${face}! You get the ball first.`:`${face}. Rivals get it first, and you open the second half.`);await pause(1500);if(id!==run)return;
+  say(won?`${face}! You get the ball first.`:`${face}. The ${foe()} get it first, and you open the second half.`);await pause(1500);if(id!==run)return;
   $('coin').className='off';tossing=false;kickOff(won);
 }
 async function kickOff(first){
-  clearTimeout(autoTimer);clash=null;lastPlay='';M=createMatch({teams:myTeams(),oc:M.oc,dc:M.dc,auto:M.auto,book:M.book,first});V=M;started=true;settle();clock=PLAY_CLOCK;held=false;const id=++run;busy=true;walking=false;deciding=!first;draw();
-  pop('Game time!','good');say(M.yourBall?`Your ball at ${spot(M.yard)}.`:`Defense, you're up. Rivals start at ${spot(100-M.yard)}.`);await pause(1300);if(id!==run)return;
+  clearTimeout(autoTimer);clash=null;lastPlay='';M=createMatch({foe:M.foe,teams:M.foe?M.teams:myTeams(),oc:M.oc,dc:M.dc,auto:M.auto,book:M.book,first});V=M;started=true;settle();clock=PLAY_CLOCK;held=false;const id=++run;busy=true;walking=false;deciding=!first;draw();
+  pop('Game time!','good');say(M.yourBall?`Your ball at ${spot(M.yard)}.`:`Defense, you're up. The ${foe()} start at ${spot(100-M.yard)}.`);await pause(1300);if(id!==run)return;
   busy=false;nextSnap(id);
 }
 
@@ -449,7 +451,7 @@ function star(id){
 
 // --- input
 $('main').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
-  if(b.id==='go')return start();if(b.id==='leave')return goHome();if(b.dataset.call)return toss(b.dataset.call);if(busy&&!M.over)return;
+  if(b.id==='go')return findMatch();if(b.id==='leave')return goHome();if(b.dataset.call)return toss(b.dataset.call);if(busy&&!M.over)return;
   if('all' in b.dataset)return playbook();
   if('keep' in b.dataset){picking=false;draw();preview();return}
   if(!b.dataset.play)return;picking?changeIt(b.dataset.play):callIt(b.dataset.play)};
@@ -489,7 +491,7 @@ const LEARNED='gridiron-learned';
 const learned=()=>{try{return!!(localStorage.getItem(LEARNED)||localStorage.getItem('gridiron-record')||localStorage.getItem(SAVE))}catch{return true}};
 function startLesson(){
   closeSheet();clearTimeout(autoTimer);const me=lesson={},id=++run;halt();hurry?.();
-  M=tutorialMatch();V=M;started=true;busy=false;held=false;tossing=false;picking=false;clash=null;lastPlay='';clock=PLAY_CLOCK;stamp='';
+  M=tutorialMatch();V=M;dress();started=true;busy=false;held=false;tossing=false;picking=false;clash=null;lastPlay='';clock=PLAY_CLOCK;stamp='';
   $('pop').className='d';$('coin').className='off';enter();settle();draw();say('');
   const live=()=>lesson===me;
   const show=(text,at,button)=>{
@@ -528,27 +530,66 @@ function endLesson(){
 }
 
 // --- home
-function record(){
-  const r=load('gridiron-record',{w:0,l:0,streak:0,last:null}),win=M.you>M.rival;
-  r[win?'w':'l']++;r.streak=win?Math.max(0,r.streak)+1:Math.min(0,r.streak)-1;r.last=[M.you,M.rival];store('gridiron-record',r);
+const road=()=>load('gridiron-road',START);
+let gained=null;
+// Runs the moment the last snap is decided, so closing the app can't undo a result.
+function record(win=M.you>M.rival,score=[M.you,M.rival]){
+  const r=load('gridiron-record',{w:0,l:0,streak:0,last:null});
+  r[win?'w':'l']++;r.streak=win?Math.max(0,r.streak)+1:Math.min(0,r.streak)-1;r.last=score;store('gridiron-record',r);
+  gained=climb(road(),win);gained.win=win;store('gridiron-road',gained.road);
+}
+// how far along the current league you are
+function progress(r){const i=leagueAt(r.best),l=LEAGUES[i],n=LEAGUES[i+1];return{i,l,n,left:n?n.at-r.trophies:0,rail:`<span class="rail"><i style="width:${n?Math.round((r.trophies-l.at)/(n.at-l.at)*100):100}%"></i></span>`}}
+const have=n=>`<span class="have d">${Art.cup}${n}</span>`;
+function gainCard(){
+  const g=gained,p=progress(g.road);
+  return`<div class="gain">${Art.shield(p.i)}<div><b class="d">${g.promoted!==null?`Welcome to ${p.l.name}!`:p.l.name}</b><div>${g.road.trophies} trophies${p.n?`, ${p.left} to ${p.n.name}`:''}</div></div><span class="change d ${g.change>0?'':'lost'}">${Art.cup}${g.change>0?'+':''}${g.change}</span>${p.rail}</div>`;
+}
+const NEW=['Everyone starts here','Tougher teams, smarter calls','Even matchups, they study your habits','Defenses disguise their coverage','The best of the best'];
+function roadSheet(){
+  const r=road(),at=leagueAt(r.best),p=progress(r),rec=load('gridiron-record',{w:0,l:0,streak:0,last:null}),n=Math.abs(rec.streak);
+  sheet(`<div class="head"><h2>Trophy road</h2>${have(r.trophies)}</div>`,`<ul class="road">${LEAGUES.map((l,i)=>`<li class="${i===at?'here':i>at?'locked':''}">${Art.shield(i)}<div><b class="d">${l.name}</b>${i===at?(p.n?`${p.left} to ${p.n.name}`:'Top of the road')+p.rail:i<at?'Reached':NEW[i]}</div>${have(l.at)}</li>`).reverse().join('')}</ul>
+  <p>A win is worth ${LEAGUES[at].win}. A loss costs ${LEAGUES[at].loss}, but you never drop out of a league you've reached.</p>
+  <div class="tally"><div><b class="d">${rec.w}-${rec.l}</b>Record</div><div><b class="d">${n}</b>${rec.streak<0?'Losing streak':'Win streak'}</div><div><b class="d">${r.best}</b>Most trophies</div></div>`);
+}
+// --- finding an opponent
+const screen=id=>{for(const s of['home','match','game'])$(s).hidden=s!==id};
+const foe=()=>V?.foe?.mascot??'Rivals';
+function dress(){const f=M.foe,kit=f?.kit??['#f0522b','#b03213','#ff8a63'],css=document.documentElement.style;Art.dress(kit,f?.mascot??'Rivals');css.setProperty('--foe',kit[0]);css.setProperty('--foedark',kit[1]);$('foe').textContent=f?.mascot??'Rivals';stamp=''}
+async function findMatch(){
+  const id=++run,r=road(),last=M.foe?.team;clearTimeout(autoTimer);halt();settle();started=false;busy=true;gained=null;
+  const me=`<div class="me">${Art.portrait('QB').replace('<svg','<svg class="who"')}<h2 class="d">You</h2>${have(r.trophies)}<small>${LEAGUES[leagueAt(r.best)].name}</small></div>`;
+  $('match').innerHTML=`<div class="them wait">${Art.ballIcon}<h2 class="d">Finding an opponent</h2><button class="d" data-cancel>Cancel</button></div>${me}<div class="vs d">VS</div>`;screen('match');
+  await new Promise(done=>setTimeout(done,1200+Math.random()*1800));if(id!==run)return;
+  const f=opponent(r,last);M.foe=f;V=M;dress();
+  $('match').innerHTML=`<div class="them">${Art.portrait('QB','rival').replace('<svg','<svg class="who"')}<h2 class="d">${f.team}</h2><span>${f.handle}</span>${have(f.trophies)}<small>${LEANS.off[f.off]}, ${LEANS.def[f.def]}</small></div>${me}<div class="vs d">VS</div>`;
+  await new Promise(done=>setTimeout(done,2600));if(id!==run)return;
+  screen('game');start();
 }
 let paused=null;
 function goHome(){
   // stop whatever is playing; the match itself is already resolved and saved
   ++run;clearTimeout(autoTimer);halt();hurry?.();closeSheet();
-  if(lesson)endLesson();else if(started&&!tossing){if(M.over){if(busy){keep();record()}}else if(!busy||walking)keep()}
-  started=false;busy=false;picking=false;clash=null;lastPlay='';tossing=false;$('coin').className='off';settle();$('game').hidden=true;$('home').hidden=false;
-  paused=kept();const r=load('gridiron-record',{w:0,l:0,streak:0,last:null}),n=Math.abs(r.streak);
-  $('record').innerHTML=r.w+r.l?`<div><b class="d">${r.w}-${r.l}</b>Record</div><div><b class="d">${n}</b>${r.streak>0?'Win streak':'Losing streak'}</div><div><b class="d">${r.last[0]}-${r.last[1]}</b>Last game, ${r.last[0]>r.last[1]?'won':'lost'}</div>`:'<p>Read the rival. Call the play. Win the snap.</p>';
-  $('play').innerHTML=paused?`Resume<small>${isOvertime(paused)?'Overtime':'Q'+quarter(paused)}, you ${paused.you}, rivals ${paused.rival}</small>`:'Play';$('fresh').hidden=!paused;
+  if(lesson)endLesson();else if(started&&!tossing){if(!M.over&&(!busy||walking))keep()}
+  started=false;busy=false;picking=false;clash=null;lastPlay='';tossing=false;$('coin').className='off';settle();
+  paused=kept();const r=road(),p=progress(r);screen('home');
+  $('road').innerHTML=`${Art.shield(p.i)}<b class="d">${p.l.name}</b>${have(r.trophies)}<span class="prog">${p.rail}<span>${p.n?`${p.left} to ${p.n.name}`:'Top of the road'}</span></span>`;
+  $('play').innerHTML=paused?`Resume<small>${isOvertime(paused)?'Overtime':'Q'+quarter(paused)}, you ${paused.you}, ${paused.foe?.mascot??'rivals'} ${paused.rival}</small>`:'Play';
+  $('fresh').hidden=!paused;$('fresh').textContent=paused?'Forfeit this game':'';sure=false;
 }
-const enter=()=>{$('home').hidden=true;$('game').hidden=false};
+const enter=()=>screen('game');
+let sure=false;
 function resume(){
-  const team={oc:M.oc,dc:M.dc};M=paused;Object.assign(M,team);M.book=saved();const l=load(LINEUP,{});for(const k of['off','def'])applyLineup(M.teams.u[k].men,l[k]);V=M;enter();started=true;held=!M.auto[side(M)];clock=PLAY_CLOCK;stamp='';draw();ready();
+  const team={oc:M.oc,dc:M.dc};M=paused;Object.assign(M,team);M.book=saved();const l=load(LINEUP,{});for(const k of['off','def'])applyLineup(M.teams.u[k].men,l[k]);V=M;dress();enter();started=true;held=!M.auto[side(M)];clock=PLAY_CLOCK;stamp='';draw();ready();
 }
 $('posterart').innerHTML=Art.poster();
-$('play').onclick=()=>paused?resume():learned()?(enter(),start()):startLesson();
-$('fresh').onclick=()=>{try{localStorage.removeItem(SAVE)}catch{}enter();start()};
+$('play').onclick=()=>paused?resume():learned()?findMatch():startLesson();
+// walking out on a game is a loss, so it asks first
+$('fresh').onclick=()=>{
+  if(!sure){sure=true;const r=road(),lost=r.trophies-climb(r,false).road.trophies;$('fresh').textContent=lost?`Lose ${lost} trophies? Tap again`:'Take the loss? Tap again';return}
+  record(false,[paused.you,paused.rival]);try{localStorage.removeItem(SAVE)}catch{}gained=null;goHome();
+};
+$('road').onclick=()=>roadSheet();$('match').onclick=e=>{if(e.target.closest('[data-cancel]'))goHome()};
 $('goteam').onclick=()=>teamSheet();$('gobook').onclick=()=>playbook();$('gohelp').onclick=()=>guide(0);
 goHome();
 window.__game={get M(){return M},get busy(){return busy},get clock(){return clock},set clock(x){clock=x}};

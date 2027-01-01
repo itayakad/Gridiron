@@ -14,11 +14,12 @@
 <body>
 <main id="home">
 <div id="poster"><svg id="posterart" viewBox="0 0 390 384" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg><h1>Gridiron</h1></div>
-<div id="menu"><div id="record"></div><button id="play" class="big d"></button><button id="fresh" hidden>Start a new game</button>
+<div id="menu"><button id="road"></button><button id="play" class="big d"></button><button id="fresh" hidden></button>
 <nav><button id="goteam"><span class="d">Team</span></button><button id="gobook"><span class="d">Playbook</span></button><button id="gohelp"><span class="d">How to play</span></button></nav></div>
 </main>
+<main id="match" aria-live="polite" hidden></main>
 <main id="game" hidden>
-<header id="score"><div>You <span class="d" id="you">0</span><i id="youball" role="img" aria-label="has the ball"></i></div><div class="mid"><div class="d" id="down">Gridiron</div><div id="drive">Football</div></div><div><i id="rivalball" role="img" aria-label="has the ball"></i><span class="d" id="rival">0</span> Rivals</div></header>
+<header id="score"><div><small>You</small><span class="d" id="you">0</span><i id="youball" role="img" aria-label="has the ball"></i></div><div class="mid"><div class="d" id="down">Gridiron</div><div id="drive">Football</div></div><div><small id="foe">Rivals</small><i id="rivalball" role="img" aria-label="has the ball"></i><span class="d" id="rival">0</span></div></header>
 <div id="field"><div><span id="line"></span><span id="ball"></span></div></div>
 <section id="scene" aria-label="Field"><svg id="svg" viewBox="0 40 390 332" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
 <div id="clock" class="d" role="timer" aria-label="Play clock" hidden></div><div id="look"></div><button id="help" class="d" aria-label="Pause">II</button>

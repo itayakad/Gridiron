@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,audibles,outlook,currentPlay,clockExpired,rankCalls,battles,guards,ROWS,lookOf,offenseWeights,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
 import {OFF,DEF,HELP,FORMS,winProb,snap,foeOf,adjust,flagRisk} from '../src/rules.js';
+import {LEAGUES,START,leagueAt,settle,opponent} from '../src/league.js';
 import {PLAYS,playById,defaultBook,trimBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
 
 const any=a=>a[Math.floor(Math.random()*a.length)];
@@ -223,4 +224,21 @@ test('the tutorial is fair to look at: every lesson shows what the coach says, a
     stage(M,'stop');lineUp(M,'three-deep');e=snapBall(M);assert.ok(e[0].won&&e[0].chance>.5&&e[0].rivalType==='RUN');assert.deepEqual([M.yard,M.down,M.dist],[32,2,13]);
     stage(M,'pick');lineUp(M,'cover-4');e=snapBall(M);assert.ok(e[0].chance>.5);assert.equal(e[1].kind,'INT');assert.ok(M.yourBall);
   }
+});
+
+test('trophies go up on a win, and a loss never costs you a league',()=>{
+  let r=START;for(let i=0;i<5;i++)r=settle(r,false).road;assert.equal(r.trophies,0);
+  let ups=[];for(let i=0;i<70;i++){const s=settle(r,true);assert.equal(s.change,30);if(s.promoted!==null)ups.push(s.promoted);r=s.road}
+  assert.deepEqual(ups,[1,2,3,4]);
+  for(let i=0;i<200;i++)r=settle(r,false).road;assert.equal(r.trophies,LEAGUES[4].at);assert.equal(leagueAt(r.best),4);
+  const edge=settle({trophies:305,best:305},false);assert.equal(edge.road.trophies,300);assert.equal(edge.change,-5);assert.equal(edge.promoted,null);
+});
+test('opponents fit the league: never the same one twice, close in trophies, better as you climb',()=>{
+  const avg=at=>{let n=0;for(let i=0;i<60;i++){const f=opponent({trophies:at,best:at}),t=createTeams(f.shift).r;n+=[...t.off.men,...t.def.men].reduce((a,p)=>a+p.ovr,0)/26}return n/60};
+  assert.ok(avg(1800)-avg(0)>4);
+  let last;for(let i=0;i<200;i++){const f=opponent({trophies:500,best:500},last);assert.notEqual(f.team,last);last=f.team;assert.ok(Math.abs(f.trophies-500)<45)}
+});
+test('only Pro and Legends rivals disguise their defense, and you see the lie until the snap',()=>{
+  const fakes=at=>{const foe=opponent({trophies:at,best:at});let n=0;for(let i=0;i<400;i++){const M=createMatch({first:true,foe});lineUp(M,M.book.off[0]);const p=playById(M.look);if(p.fake){n++;assert.equal(lookOf(M).help,p.fake);assert.equal(snapBall(M).find(e=>e.type==='CALL')?.disguised??true,true)}}return n};
+  assert.equal(fakes(700),0);assert.ok(fakes(1200)>20);
 });
