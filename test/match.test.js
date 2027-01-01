@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,lineUp,snapBall,trickPlay,kick,canKick,canTrick,askCoach,autoDecide,audible,canAudible,audibles,outlook,currentPlay,clockExpired,rankCalls,battles,guards,ROWS,lookOf,offenseWeights,unit,side,player,plays,ASKS,quarter,gameClock,isOvertime,REGULATION} from '../src/match.js';
 import {OFF,DEF,HELP,FORMS,winProb,snap,foeOf,adjust,flagRisk} from '../src/rules.js';
-import {PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
+import {PLAYS,playById,defaultBook,trimBook,FAVORITES,SLOTS,SUBS,posOf,POSITION,createTeams} from '../src/teams.js';
 
 const any=a=>a[Math.floor(Math.random()*a.length)];
 function playGame(opts,policy,tally){
@@ -64,7 +64,7 @@ test('the playbook is complete and every play uses players on the field',()=>{
   for(const t of[...OFF,...DEF])assert.equal(PLAYS.filter(p=>p.type===t).length,6);
   for(const p of PLAYS){const f=FORMS[p.side][p.formation];assert.equal(new Set(p.key).size,3,p.name);
     for(const k of p.key){assert.notEqual(k,f.out,p.name);if(SUBS.includes(k))assert.equal(k,f.in,p.name)}}
-  for(const sd of['off','def']){assert.ok(new Set(defaultBook()[sd].flatMap(id=>playById(id).key)).size>=12,'nearly everyone matters in the starting favorites');const b=defaultBook()[sd];assert.equal(b.length,FAVORITES);b.forEach(id=>assert.equal(playById(id).side,sd))}
+  for(const sd of['off','def']){assert.ok(new Set(defaultBook()[sd].flatMap(id=>playById(id).key)).size>=9,'most of the team matters in the starting favorites');const b=defaultBook()[sd];assert.equal(b.length,FAVORITES);b.forEach(id=>assert.equal(playById(id).side,sd))}
 });
 test('eleven on the field in every formation, 26 on the roster',()=>{
   for(const sd of['off','def']){
@@ -75,6 +75,12 @@ test('eleven on the field in every formation, 26 on the roster',()=>{
   }
   assert.equal(Object.keys(POSITION).length,12);
   for(const p of PLAYS.filter(p=>p.side==='off'&&p.type!=='RUN'))assert.equal(p.key.filter(k=>/^(RB|WR|TE)/.test(k)).length,1,p.name+' has one target');
+});
+test('a longer saved list is trimmed to six, two a formation where it can',()=>{
+  const old=['power','inside-zone','stick','slants','pa-boot','y-cross','drive','four-verts','pa-crossers'],b=trimBook(old);assert.equal(b.length,FAVORITES);
+  for(const f of['Heavy','Base','Spread'])assert.equal(b.filter(id=>playById(id).formation===f).length,2);
+  assert.deepEqual(trimBook(['power']),['power']);assert.equal(trimBook(PLAYS.filter(p=>p.formation==='Nickel').map(p=>p.id)).length,FAVORITES);
+  for(const sd of['off','def'])for(const id of defaultBook()[sd])assert.ok(defaultBook()[sd].some(x=>x!==id&&playById(x).formation===playById(id).formation),id+' can be audibled out of');
 });
 test('any play can be called, not just favorites',()=>{const M=createMatch({first:true});assert.ok(!M.book.off.includes('air-six'));assert.ok(lineUp(M,'air-six').length);assert.ok(snapBall(M).length)});
 test('tired players make a play worse',()=>{
@@ -94,14 +100,14 @@ test('an audible changes the play, not the players, once per snap',()=>{
     const M=createMatch({first:true});lineUp(M,'slants');const front=M.rivalFormation;
     assert.ok(audibles(M).length&&audibles(M).every(p=>p.formation==='Spread'&&p.id!=='slants'&&M.book.off.includes(p.id)));
     assert.equal(audible(M,'power',20).length,0,'Power needs Heavy');assert.equal(audible(M,'air-six',20).length,0,'not a favorite');
-    assert.ok(audible(M,'drive',20).length);assert.equal(M.play,'drive');assert.equal(M.formation,'Spread');assert.equal(M.rivalFormation,front,'they cannot substitute either');
+    assert.ok(audible(M,'pa-crossers',20).length);assert.equal(M.play,'pa-crossers');assert.equal(M.formation,'Spread');assert.equal(M.rivalFormation,front,'they cannot substitute either');
     assert.equal(audible(M,'slants',20).length,0);assert.ok(snapBall(M)[0].type==='CALL');
   }
 });
 test('a late audible risks a flag, and a very late one is a delay of game',()=>{
   assert.equal(flagRisk(8),0);assert.ok(flagRisk(2)>flagRisk(6)&&flagRisk(6)>0);
-  const M=createMatch({first:true});lineUp(M,'slants');assert.equal(audible(M,'drive',0)[0].type,'DELAY');assert.equal(M.yard,30);assert.equal(M.step,'call');
-  let flags=0;for(let i=0;i<400;i++){const N=createMatch({first:true});lineUp(N,'slants');audible(N,'drive',1);const e=snapBall(N)[0];if(e.type==='FLAG'){flags++;assert.deepEqual([N.yard,N.dist,N.down,e.kind],[30,15,1,'False start'])}}
+  const M=createMatch({first:true});lineUp(M,'slants');assert.equal(audible(M,'pa-crossers',0)[0].type,'DELAY');assert.equal(M.yard,30);assert.equal(M.step,'call');
+  let flags=0;for(let i=0;i<400;i++){const N=createMatch({first:true});lineUp(N,'slants');audible(N,'pa-crossers',1);const e=snapBall(N)[0];if(e.type==='FLAG'){flags++;assert.deepEqual([N.yard,N.dist,N.down,e.kind],[30,15,1,'False start'])}}
   assert.ok(flags>120&&flags<270,flags);
   const D=createMatch({first:false});lineUp(D,'cover-1');let k=0;while(D.rushed<1&&k++<1){audible(D,audibles(D)[0].id,1);D.rushed=1}const y=D.yard;assert.equal(snapBall(D)[0].kind,'Offside');assert.equal(D.yard,y+5);
 });
@@ -183,7 +189,7 @@ test('career totals add up to what happened',()=>{
 });
 test('leaning on one play stops working',()=>{
   let first=[0,0],later=[0,0];
-  for(let g=0;g<500;g++){const M=createMatch({first:true}),id=M.book.off[g%9];for(let i=0;i<5;i++){M.yard=35;M.down=1;M.dist=10;M.yourBall=true;for(const t of[M.teams.u.off,M.teams.r.def])t.men.forEach(p=>p.energy=100);
+  for(let g=0;g<500;g++){const M=createMatch({first:true}),id=M.book.off[g%FAVORITES];for(let i=0;i<5;i++){M.yard=35;M.down=1;M.dist=10;M.yourBall=true;for(const t of[M.teams.u.off,M.teams.r.def])t.men.forEach(p=>p.energy=100);
     lineUp(M,id);const e=battles(M,currentPlay(M),playById(M.look)).reduce((a,l)=>a+l.edge,0)/3,b=i?later:first;b[0]++;b[1]+=e;snapBall(M);if(M.over||!M.yourBall)break;M.step='call'}}
   const x=first[1]/first[0],y=later[1]/later[0];console.log(`same play over and over, average edge: first call ${x.toFixed(1)}, repeated ${y.toFixed(1)}`);assert.ok(y<x-1);
 });

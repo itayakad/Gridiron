@@ -108,7 +108,6 @@ nav button:active,#play:active{transform:translateY(3px)}
 .big{grid-column:1/-1;border-radius:16px;background:var(--gold);color:var(--ink);font-size:28px;box-shadow:0 5px 0 #a87a00;height:72px;box-shadow:0 5px 0 #a87a00}
 .facts{grid-column:1/-1;list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}.facts li{display:flex;gap:12px;align-items:center;background:var(--deep);border-radius:14px;padding:11px 14px;min-height:48px}.facts .d{color:var(--gold);font-size:20px;min-width:92px}
 
-@media(max-width:379px){.play{padding-inline:7px 5px;font-size:13px;letter-spacing:-.02em}.play>span{white-space:nowrap}.play b{font-size:16px}}
 
 /* --top is how far down content must start to clear the notch, and the blur iOS puts over the edge of an installed app. */
 :root{--top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px)}
@@ -143,10 +142,16 @@ dialog::backdrop{background:#071a30d0}dialog h2{font-size:30px;line-height:1;mar
 .career{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;font-size:14px;background:#e8eefc;border-radius:16px;padding:12px 4px}.career b{display:block;font-size:26px;font-weight:400;line-height:1.1}
 .mate{display:flex;align-items:center;gap:12px;width:100%;background:#e8eefc;color:inherit;border-radius:16px;padding:8px 14px;margin:0 0 8px;text-align:left;font-size:15px;line-height:1.25}.mate svg{width:46px;height:66px;flex:none}.mate span{flex:1}.mate span b{display:block;font-size:18px}.mate>b{font-size:28px;font-weight:400}
 .pick em{font-style:normal;color:var(--gold)}
+/* six favorites, two wide, in a game */
+#main:has(.play){grid-template-columns:repeat(2,minmax(0,1fr))}.play{padding:9px 12px 10px;font-size:16px}.play b{font-size:21px}.play em,.play .to{font-size:17px}
+.play .aim{right:13px;bottom:20px;gap:5px}.play .aim .arrow{width:30px;height:30px}.play .aim .dots u{width:9px;height:9px}
+.play:has(.grid) b{font-size:19px}.play .grid{right:13px;bottom:10px;grid-template-columns:repeat(3,21px);grid-auto-rows:8.500px}.play .mask{left:auto;right:12px;top:8px;bottom:auto;width:28px;height:16px}
+.kinds .fav{flex:0 0 52px;box-shadow:none}.kinds .fav svg{display:block;width:22px;height:22px;margin:0 auto 1px;fill:#e0a800}.kinds .fav[aria-pressed=true]{background:var(--gold)!important;color:var(--ink)}.kinds .fav[aria-pressed=true] svg{fill:var(--ink)}
+.kinds{gap:5px}.kinds button{padding:0 1px}.add{min-height:76px;border-radius:12px;background:none;border:2px dashed #b3c2e0;color:#4a5878;font-size:16px;font-weight:700}
 /* On iPhone, an installed app measures 100% without the status bar and leaves a gap at the bottom. iOS also blurs the top edge, so keep the score clear of it. */
 @media(display-mode:standalone){html,body,#game,#home{height:100vh}:root{--top:calc(env(safe-area-inset-top,0px)*1.6)}}
-@media(max-width:374px){.oc{gap:7px}.oc svg{width:38px}.oc button{width:36px}.oc b{font-size:16px!important}.play em{font-size:12px;letter-spacing:-.3px}.play{padding-inline:8px 5px}}
-@media(max-height:700px){.play:has(.grid){gap:2px}.play .mask{bottom:5px;width:21px;height:12px}.play .grid{grid-auto-rows:8.500px;grid-template-columns:repeat(3,13px);bottom:7px}.line .legs3 div{height:28px}.line{gap:6px}.play{font-size:13px}.play{min-height:58px;padding-block:7px}#main{min-height:230px}#top{height:58px}#talk{min-height:48px;font-size:16px}#controls{gap:8px;padding-top:8px}.clash{gap:5px}.legs3{gap:3px}.legs3 div{height:25px}.call{padding:6px 10px 7px}.result{font-size:25px;min-height:28px}}
+@media(max-width:374px){.oc{gap:7px}.oc svg{width:38px}.oc button{width:36px}.oc b{font-size:16px!important}}
+@media(max-height:700px){.play:has(.grid){gap:2px}.play .mask{top:7px;width:24px;height:13px}.play .grid{grid-auto-rows:7.500px;grid-template-columns:repeat(3,19px);bottom:8px}.play b,.play:has(.grid) b{font-size:18px}.play{font-size:15px!important}.line .legs3 div{height:28px}.line{gap:6px}.play{font-size:13px}.play{min-height:58px;padding-block:7px}#main{min-height:230px}#top{height:58px}#talk{min-height:48px;font-size:16px}#controls{gap:8px;padding-top:8px}.clash{gap:5px}.legs3{gap:3px}.legs3 div{height:25px}.call{padding:6px 10px 7px}.result{font-size:25px;min-height:28px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#pop.on{opacity:1}#confetti{display:none}}
 
 /* Nothing behind the pop-ups scrolls or bounces, unless the window is too short for the game. */

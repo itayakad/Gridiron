@@ -2,7 +2,7 @@
 import * as Art from './art.js';
 import {STATS,USES,group,archetype,SPOT_NAME,lineupOf,applyLineup,swap,tally} from '../src/players.js';
 import {OFF,DEF,FORMS,effective,coachOdds,PLAY_CLOCK,AUDIBLE_COST,flagRisk,DOUBLED} from '../src/rules.js';
-import {createTeams,target,NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
+import {trimBook,createTeams,target,NAME,COACH,PLAYS,playById,defaultBook,FAVORITES,SLOTS,SUBS,POSITION} from '../src/teams.js';
 import {createMatch,side,rivalSide,unit,rivalUnit,player,plays,canKick,canTrick,kickType,lineUp,snapBall,trickPlay,kick,askCoach,autoDecide,battles,coverage,guards,numbers,lookOf,audible,canAudible,currentPlay,audibles,clockExpired,quarter,isOvertime,ASKS} from '../src/match.js';
 
 import {tutorialMatch,stage} from '../src/tutorial.js';
@@ -17,7 +17,7 @@ const ord=n=>['','1st','2nd','3rd','4th'][n],spot=y=>y===50?'midfield':y<50?`own
 // where the ball is on the field, from your side of it
 const place=m=>{const y=m.yourBall?m.yard:100-m.yard;return y===50?'50':y<50?`OWN ${y}`:`OPP ${100-y}`};
 // M is the live match. V is what the screen shows: during playback it stays at the moment before the snap.
-const saved=()=>{try{const b=JSON.parse(localStorage.getItem('gridiron-playbook'));if(['off','def'].every(k=>Array.isArray(b[k])&&b[k].every(id=>playById(id)?.side===k)))return b}catch{}return defaultBook()};
+const saved=()=>{try{const b=JSON.parse(localStorage.getItem('gridiron-playbook'));if(['off','def'].every(k=>Array.isArray(b[k])&&b[k].every(id=>playById(id)?.side===k)))return{off:trimBook(b.off),def:trimBook(b.def)}}catch{}return defaultBook()};
 const load=(k,d)=>{try{return{...d,...JSON.parse(localStorage.getItem(k))}}catch{return d}},store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const saveBook=()=>{try{localStorage.setItem('gridiron-playbook',JSON.stringify(M.book))}catch{}};
 // your roster, in the lineup you last chose
@@ -364,7 +364,7 @@ const GUIDE=[
   ['Cards',()=>`<p><b>Play cards:</b> the gold name is who the play is for, and the arrow is where it goes. On a pass, ${Art.arrow('left')} ${Art.arrow('middle')} ${Art.arrow('right')} are left, middle and right.</p>
     <p><b>Dots</b> are how far a throw goes: ${Art.dots(1)} short, ${Art.dots(2)} medium, ${Art.dots(3)} long. Longer throws gain more and fail more.</p>
     <p><b>No dots</b> means a run. ${Art.arrow('inside left')} ${Art.arrow('inside right')} go inside, at their big tackles. ${Art.arrow('outside left')} ${Art.arrow('outside right')} go outside, around the edge. Run outside when they're Stacked and inside when they're in Nickel.</p>
-    <p><b>Plays:</b> your nine favorites sit on the grid. <b>All plays</b> has the other 15. Pick favorites that use your best players, with a few from each formation so you can audible.</p>`],
+    <p><b>Plays:</b> your six favorites sit on the grid. <b>All plays</b> has the other 18. Pick favorites that use your best players, with two from each formation so you can audible.</p>`],
   ['Reads',()=>`<p><b>Their safety</b> is the tell. Up front, he stops the run but leaves long throws open, most of all over the middle. Deep, he takes those away but gives up short passes and runs. A <b>red D</b> marks a receiver he's doubling. Leave him alone and throw to the other side.</p>
     <p><b>The surprise:</b> you never see their actual call. A blitz overwhelms your line but leaves receivers alone. Zone covers receivers but gives your passer time. Man follows everyone. A zone blitz stuffs runs but gives up short passes.</p>
     <p><b>Formations:</b> a linebacker can't keep up with a receiver. A cornerback can't stop a big tight end's block. More blockers than defenders up front helps a run.</p>
@@ -426,14 +426,15 @@ let browsing=false,shelf='off';
 const closeSheet=()=>{if($('sheet').open)$('sheet').close();browsing=false;man=null};
 const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.900 6.200 6.700.8-5 4.600 1.400 6.700-6-3.400-6 3.400 1.400-6.700-5-4.600 6.700-.8z"/></svg>';
 const shelfCard=(p,more,icon,fav,live)=>`<div style="--t:var(--${p.type})"><button class="pick" data-pick="${p.id}" ${live?'':'disabled'}><b class="d">${p.name}</b><span>${p.formation}${p.fake?Art.mask():''}${more}</span>${icon}</button><button class="star" data-star="${p.id}" aria-pressed="${fav.includes(p.id)}" aria-label="Favorite ${p.name}">${STAR}</button></div>`;
-const kind={off:'RUN',def:'ZONE'};
+const kind={off:'STAR',def:'STAR'}; // the open tab: your favorites, or one type
 function playbook(sd=shelf,note=''){
   const live=started&&!busy&&!M.over&&M.step==='call'&&!V.auto[side(M)];if(live)sd=side(M);
+  if(live&&!browsing&&kind[sd]==='STAR')kind[sd]=sd==='off'?'RUN':'ZONE'; // favorites are already on the grid
   shelf=sd;man=null;browsing=live;const u=M.teams.u[sd],fav=M.book[sd],types=sd==='off'?OFF:DEF,own=t=>fav.filter(id=>playById(id).type===t).length;
   sheet(`<div class="head"><h2>${live?'All plays':'Your playbook'}</h2>${live?`<span id="sheetclock" class="d">${Math.ceil(clock)}</span>`:''}</div>
   ${live?'':`<div class="tabs">${['off','def'].map(k=>`<button class="d" data-shelf="${k}" aria-pressed="${k===sd}">${k==='off'?'Offense':'Defense'}</button>`).join('')}</div>`}
-  <div class="tabs four kinds">${types.map(t=>`<button data-kind="${t}" aria-pressed="${t===kind[sd]}" style="--t:var(--${t})"><b class="d">${BAR[t]}</b>${own(t)} starred</button>`).join('')}</div>`,
-  `<div class="shelf">${PLAYS.filter(p=>p.side===sd&&p.type===kind[sd]).map(p=>shelfCard(p,sd==='off'?`<br>${goes(p)}`:'',sd==='def'?Art.coverage(guards(M,p)):spotOf(p)+energyLegs(p.key.map(k=>player(u,k))),fav,live)).join('')}</div>
+  <div class="tabs kinds"><button class="fav" data-kind="STAR" aria-pressed="${kind[sd]==='STAR'}" aria-label="Favorites">${STAR}${fav.length} of ${FAVORITES}</button>${types.map(t=>`<button data-kind="${t}" aria-pressed="${t===kind[sd]}" style="--t:var(--${t})"><b class="d">${BAR[t]}</b>${own(t)} starred</button>`).join('')}</div>`,
+  `<div class="shelf">${(kind[sd]==='STAR'?fav.map(playById):PLAYS.filter(p=>p.side===sd&&p.type===kind[sd])).map(p=>shelfCard(p,sd==='off'?`<br>${goes(p)}`:'',sd==='def'?Art.coverage(guards(M,p)):spotOf(p)+energyLegs(p.key.map(k=>player(u,k))),fav,live)).join('')}${kind[sd]==='STAR'?Array.from({length:FAVORITES-fav.length},()=>`<button class="add" data-kind="${types[0]}">Add a play</button>`).join(''):''}</div>
   <p class="count">${note||`${fav.length} of ${FAVORITES} favorites. Tap a star to change them${live?', or a play to call it':''}.`}</p>`,undefined,true);
 }
 function star(id){

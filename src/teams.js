@@ -58,7 +58,15 @@ export const PLAYS=[...book('off',[
 export const target=p=>p.key.find(k=>/^(RB|WR|TE)/.test(k));
 const INDEX=new Map(PLAYS.map(p=>[p.id,p]));
 export const playById=id=>INDEX.get(id);
-export const FAVORITES=9;
+export const FAVORITES=6;
+// Two from each formation, so there is always something to audible to.
 export const defaultBook=()=>({
-  off:['power','inside-zone','stick','slants','pa-boot','y-cross','drive','four-verts','pa-crossers'],
-  def:['safety-blitz','cover-4','inside-blitz','slot-blitz','cross-dog','sim-pressure','three-deep','cover-1','match-man']});
+  off:['power','inside-zone','slants','pa-boot','four-verts','pa-crossers'],
+  def:['cover-4','inside-blitz','sim-pressure','three-deep','press-man','match-man']});
+// An older or edited list that is too long: keep up to two from each formation first, then fill up in order.
+export function trimBook(ids){
+  if(ids.length<=FAVORITES)return ids;
+  const n={},first=ids.filter(id=>{const f=playById(id).formation;n[f]=(n[f]??0)+1;return n[f]<=2});
+  const keep=[...first,...ids.filter(id=>!first.includes(id))].slice(0,FAVORITES);
+  return ids.filter(id=>keep.includes(id));
+}
