@@ -359,12 +359,12 @@ let chapter=0;
 const GUIDE=[
   ['Snap',()=>`<p><b>1. Huddle.</b> Pick a play before you see how they'll line up. Go on your best players, their soft spots, the down and what they've been showing you. Green ratings are in your favor.</p>
     <p><b>2. They line up.</b> Your play brings on its players, and the defense answers once. Now you see your three matchups: each of your players against the man across from him.</p>
-    <p><b>3. Snap or audible.</b> Like the matchups? Snap it. If not, audible once to another favorite the same players can run.</p>
+    <p><b>3. Snap or audible.</b> Like the matchups? Snap it. If not, audible once. You always get three other plays the same players can run, your favorites first.</p>
     <p><b>Momentum</b> fills with mismatches and big plays. Full means one trick play: huge upside, real risk.</p>`],
   ['Cards',()=>`<p><b>Play cards:</b> the gold name is who the play is for, and the arrow is where it goes. On a pass, ${Art.arrow('left')} ${Art.arrow('middle')} ${Art.arrow('right')} are left, middle and right.</p>
     <p><b>Dots</b> are how far a throw goes: ${Art.dots(1)} short, ${Art.dots(2)} medium, ${Art.dots(3)} long. Longer throws gain more and fail more.</p>
     <p><b>No dots</b> means a run. ${Art.arrow('inside left')} ${Art.arrow('inside right')} go inside, at their big tackles. ${Art.arrow('outside left')} ${Art.arrow('outside right')} go outside, around the edge. Run outside when they're Stacked and inside when they're in Nickel.</p>
-    <p><b>Plays:</b> your six favorites sit on the grid. <b>All plays</b> has the other 18. Pick favorites that use your best players, with two from each formation so you can audible.</p>`],
+    <p><b>Plays:</b> your six favorites sit on the grid. <b>All plays</b> has the other 18. Pick favorites that use your best players.</p>`],
   ['Reads',()=>`<p><b>Their safety</b> is the tell. Up front, he stops the run but leaves long throws open, most of all over the middle. Deep, he takes those away but gives up short passes and runs. A <b>red D</b> marks a receiver he's doubling. Leave him alone and throw to the other side.</p>
     <p><b>The surprise:</b> you never see their actual call. A blitz overwhelms your line but leaves receivers alone. Zone covers receivers but gives your passer time. Man follows everyone. A zone blitz stuffs runs but gives up short passes.</p>
     <p><b>Formations:</b> a linebacker can't keep up with a receiver. A cornerback can't stop a big tight end's block. More blockers than defenders up front helps a run.</p>

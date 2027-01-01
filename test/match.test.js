@@ -98,11 +98,16 @@ test('a play commits you, and the defense answers once',()=>{
 test('an audible changes the play, not the players, once per snap',()=>{
   for(let i=0;i<60;i++){
     const M=createMatch({first:true});lineUp(M,'slants');const front=M.rivalFormation;
-    assert.ok(audibles(M).length&&audibles(M).every(p=>p.formation==='Spread'&&p.id!=='slants'&&M.book.off.includes(p.id)));
-    assert.equal(audible(M,'power',20).length,0,'Power needs Heavy');assert.equal(audible(M,'air-six',20).length,0,'not a favorite');
+    assert.ok(audibles(M).every(p=>p.formation==='Spread'&&p.id!=='slants'));assert.equal(audibles(M)[0].id,'pa-crossers','favorites first');
+    assert.equal(audible(M,'power',20).length,0,'Power needs Heavy');assert.equal(audible(M,PLAYS.find(p=>p.formation==='Spread'&&p.id!=='slants'&&!audibles(M).includes(p)).id,20).length,0,'not one of the three');
     assert.ok(audible(M,'pa-crossers',20).length);assert.equal(M.play,'pa-crossers');assert.equal(M.formation,'Spread');assert.equal(M.rivalFormation,front,'they cannot substitute either');
     assert.equal(audible(M,'slants',20).length,0);assert.ok(snapBall(M)[0].type==='CALL');
   }
+});
+test('always three audibles, favorites first, never all alike',()=>{
+  for(const p of PLAYS){const M=createMatch({first:p.side==='off'});for(const book of[defaultBook()[p.side],[],PLAYS.filter(x=>x.side===p.side&&x.formation===p.formation).map(x=>x.id)]){
+    M.book[p.side]=book;M.play=p.id;const l=audibles(M);assert.equal(l.length,3,p.name);assert.equal(new Set(l.map(x=>x.id)).size,3);assert.ok(l.every(x=>x.formation===p.formation&&x!==p));
+    assert.deepEqual(l.map(x=>book.includes(x.id)),l.map(x=>book.includes(x.id)).sort((a,b)=>b-a));assert.ok(new Set([p,...l].map(x=>x.type)).size>=2,p.name);assert.deepEqual(audibles(M),l)}}
 });
 test('a late audible risks a flag, and a very late one is a delay of game',()=>{
   assert.equal(flagRisk(8),0);assert.ok(flagRisk(2)>flagRisk(6)&&flagRisk(6)>0);

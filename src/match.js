@@ -167,8 +167,17 @@ export function lineUp(M,id){
   return[{type:'SET',formation:M.formation,rivalFormation:M.rivalFormation,theirAudible,fooled:M.fooled=theirAudible&&!!play.fake}];
 }
 const show=(M,id)=>{M.look=id;M.rivalFormation=playById(id).formation};
-// What you can switch to: your favorites that use the players already on the field. A balanced playbook keeps this open.
-export const audibles=M=>plays(M).filter(p=>p.formation===M.formation&&p.id!==M.play);
+// Always three plays to switch to, all for the players already on the field. Your favorites come first;
+// the rest are picked to be as different as possible in type and direction, and are the same every time.
+export const AUDIBLES=3;
+export function audibles(M){
+  const now=playById(M.play);if(!now)return[];
+  const out=[],fav=M.book[side(M)],all=options(side(M),now.formation).filter(p=>p!==now),spot=p=>p.way??p.fake??p.help;
+  const fresh=p=>[now,...out].reduce((n,x)=>n-(x.type===p.type?2:0)-(spot(x)===spot(p)?1:0),0);
+  for(const pool of[all.filter(p=>fav.includes(p.id)),all.filter(p=>!fav.includes(p.id))])
+    while(out.length<AUDIBLES&&pool.length)out.push(pool.splice(pool.reduce((b,p,i)=>fresh(p)>fresh(pool[b])?i:b,0),1)[0]);
+  return out;
+}
 // Change the play at the line, once per snap. left: seconds on the play clock after paying for it.
 // Nobody can substitute, but the defense may move its safety.
 export function audible(M,id,left=PLAY_CLOCK){

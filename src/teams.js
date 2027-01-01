@@ -59,7 +59,7 @@ export const target=p=>p.key.find(k=>/^(RB|WR|TE)/.test(k));
 const INDEX=new Map(PLAYS.map(p=>[p.id,p]));
 export const playById=id=>INDEX.get(id);
 export const FAVORITES=6;
-// Two from each formation, so there is always something to audible to.
+// Two from each formation.
 export const defaultBook=()=>({
   off:['power','inside-zone','slants','pa-boot','four-verts','pa-crossers'],
   def:['cover-4','inside-blitz','sim-pressure','three-deep','press-man','match-man']});
